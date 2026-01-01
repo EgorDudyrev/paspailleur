@@ -85,6 +85,22 @@ class Pattern(Hashable):
         self.test_uptodate()
         return self.language.hash_pattern(self)
 
+    def __format__(self, format_spec) -> str:
+        """A shorthand for self.language.format(self, format_spec)"""
+        self.test_uptodate()
+        return self.language.format_pattern(self, format_spec)
+
+    def __str__(self) -> str:
+        """A shorthand for self.language.pattern_to_string(self)"""
+        self.test_uptodate()
+        return self.language.stringify_pattern(self)
+
+    def __repr__(self) -> str:
+        """A shorthand for self.language.repr_pattern(self)"""
+        self.test_uptodate()
+        return self.language.repr_pattern(self)
+
+
 
 class PatternLanguage:
     """
@@ -125,6 +141,12 @@ class PatternLanguage:
         If the maximal pattern cannot be identified, return None.
         """
         raise NotImplementedError
+
+    def __repr__(self) -> str:
+        return f"{self.__class__.__name__}('{self.name}')"
+
+    def __str__(self) -> str:
+        return f"PatternLanguage '{self.name}'"
 
 
     ###################################
@@ -193,7 +215,15 @@ class PatternLanguage:
     ###################################
     # Printing and Plotting a Pattern #
     ###################################
-    def format(self, pattern: PatternClass, spec: str) -> str:
+    def stringify_pattern(self, pattern: PatternClass) -> str:
+        """Return a short string representation of the `pattern`"""
+        return str(pattern.value)
+
+    def repr_pattern(self, pattern: PatternClass) -> str:
+        """Return a detailed string representation of the `pattern`"""
+        return f"{repr(self)}({repr(pattern.value)})"
+
+    def format_pattern(self, pattern: PatternClass, spec: str) -> str:
         """Turn the pattern into a string in an f-string-like manner"""
         return f"{pattern.value:{spec}}"
 
