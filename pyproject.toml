@@ -6,14 +6,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paspailleur"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pattern Structures miner in Python. An add-on for Caspailleur package. Part of SmartFCA project"
 readme = "README.md"
 authors = [{ name = "Egor Dudyrev" }]
 license = { file = "LICENSE" }
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
 ]
@@ -21,11 +21,11 @@ keywords = ["python", "fca", "itemset-mining"]
 dependencies = [
     'caspailleur>=0.2.1', 'bitarray>=3', 'tqdm', 'deprecation', 'frozendict'
 ]
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 
 
 [project.urls]
-Homepage = "https://github.com/EgorDudyrev/paspailleur"
+Homepage = "https://github.com/smartFCA/paspailleur"
 
 
 [tool.setuptools]
