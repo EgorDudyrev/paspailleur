@@ -1,7 +1,62 @@
 import ast
-from typing import TypeVar, Hashable, Literal, Optional
+from typing import TypeVar, Hashable, Literal, Optional, Self
 
 from matplotlib import pyplot as plt
+
+
+TValue = TypeVar("TValue")  # type of pattern.value
+
+
+class Pattern(Hashable):
+    """
+    An object of Pattern class represents a constant
+    whose value is defined by `value` and whose type is defined by a PatternLanguage.
+    """
+    def __init__(self, value: TValue, language_reference: "PatternLanguage", language_hash: int = None) -> None:
+        self._value = value
+        self._language = language_reference
+        self._language_hash = hash(language_hash) if language_hash is None else language_hash
+
+    @property
+    def value(self) -> TValue:
+        """Value of the pattern. Fully defines the 'meaning' of the pattern"""
+        return self._value
+
+    @property
+    def language(self) -> "PatternLanguage":
+        return self._language
+
+    def __and__(self, other: Self) -> Self:
+        """A shorthand for self.meet(other)... which is a shorthand for self.language.meet(self, other)"""
+        return self.language.meet(self, other)
+
+    def __or__(self, other: Self) -> Self:
+        """A shorthand for self.join(other) which is a shorthand for self.language.join(self, other)"""
+        return self.language.join(self, other)
+
+    def __sub__(self, other):
+        """A shorthand for self.subtract(other) which is a shorthand for self.language.subtract(self, other)"""
+        return self.language.subtract(self, other)
+
+    def __len__(self) -> int:
+        """A shorthand for self.language.length(self)"""
+        return self.language.length(self)
+
+    def __eq__(self, other: Self) -> bool:
+        """A shorthand for self.language.isequal(self, other)"""
+        return self.language.isequal(self, other)
+
+    def __le__(self, other: Self) -> bool:
+        """A shorthand for self.language.issubpattern(self, other)"""
+        return self.language.issubpattern(self, other)
+
+    def __lt__(self, other: Self) -> bool:
+        """A shorthand for self.language.issubpattern_proper(self, other)"""
+        return self.language.issubpattern_proper(self, other)
+
+    def __hash__(self) -> int:
+        """A shorthand for self.language.hash_pattern(self)"""
+        return self.language.hash_pattern(self)
 
 
 class PatternLanguage:
@@ -9,8 +64,7 @@ class PatternLanguage:
     Pattern Language class covers all the operations w.r.t. a specific pattern type.
     If a "pattern" is a variable, then "PatternLanguage" is its class/its type.
     """
-    TPattern = TypeVar("TPattern", bound=Hashable)  # type of pattern
-    TValue = TypeVar("TValue")  # type of pattern.value
+    TPattern = TypeVar("TPattern", bound=Pattern)  # type of pattern
     TProtoValue = TypeVar("TProtoValue")  # value from which a pattern can be constructed
 
     ###################################
@@ -71,6 +125,10 @@ class PatternLanguage:
         The operation is irreflexive, that is `issuperpattern_proper(pattern, other)` should always give `False`.
         """
         raise NotImplementedError
+
+    def isequal(self, pattern: TPattern, other: TPattern) -> bool:
+        """Test if `pattern` is equal to the `other` one"""
+        return pattern.value == other.value
 
     ###################################
     # Printing and Plotting a Pattern #
@@ -150,6 +208,10 @@ class PatternLanguage:
             This method should be implemented in subclasses.
         """
         return self.atomise(pattern, atoms_configuration='max')
+
+    def hash_pattern(self, pattern: TPattern) -> int:
+        """Compute the hash value of the `pattern`"""
+        return hash(pattern.value)
 
     ######################################
     # Properties of the Pattern Language #
