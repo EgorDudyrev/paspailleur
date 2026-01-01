@@ -7,15 +7,25 @@ from matplotlib import pyplot as plt
 TValue = TypeVar("TValue")  # type of pattern.value
 
 
+class ObsoletePatternError(Exception):
+    def __init__(self, pattern: "Pattern"):
+        message = (f"Pattern {pattern} might be obsolete:" +
+                   "its language has been updated after the pattern has been created."
+                   "Please re-initialise the pattern using the updated pattern language")
+        super().__init__(message)
+
+
 class Pattern(Hashable):
     """
     An object of Pattern class represents a constant
     whose value is defined by `value` and whose type is defined by a PatternLanguage.
     """
-    def __init__(self, value: TValue, language_reference: "PatternLanguage", language_hash: int = None) -> None:
+    __slots__ = "_value",
+    language_reference: "PatternLanguage"
+    language_hash: int
+
+    def __init__(self, value: TValue) -> None:
         self._value = value
-        self._language = language_reference
-        self._language_hash = hash(language_hash) if language_hash is None else language_hash
 
     @property
     def value(self) -> TValue:
@@ -24,38 +34,55 @@ class Pattern(Hashable):
 
     @property
     def language(self) -> "PatternLanguage":
-        return self._language
+        return self.language_reference
+
+    def test_uptodate(self, raise_exception: bool = True) -> bool:
+        if self.language_hash == hash(self.language):
+            return True
+
+        is_uptodate = self.language.isequal(self, self.language(self))
+        if not is_uptodate and raise_exception:
+            raise ObsoletePatternError(self)
+        return is_uptodate
 
     def __and__(self, other: Self) -> Self:
         """A shorthand for self.meet(other)... which is a shorthand for self.language.meet(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.meet(self, other)
 
     def __or__(self, other: Self) -> Self:
         """A shorthand for self.join(other) which is a shorthand for self.language.join(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.join(self, other)
 
     def __sub__(self, other):
         """A shorthand for self.subtract(other) which is a shorthand for self.language.subtract(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.subtract(self, other)
 
     def __len__(self) -> int:
         """A shorthand for self.language.length(self)"""
+        self.test_uptodate()
         return self.language.length(self)
 
     def __eq__(self, other: Self) -> bool:
         """A shorthand for self.language.isequal(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.isequal(self, other)
 
     def __le__(self, other: Self) -> bool:
         """A shorthand for self.language.issubpattern(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.issubpattern(self, other)
 
     def __lt__(self, other: Self) -> bool:
         """A shorthand for self.language.issubpattern_proper(self, other)"""
+        for p in [self, other]: p.test_uptodate()
         return self.language.issubpattern_proper(self, other)
 
     def __hash__(self) -> int:
         """A shorthand for self.language.hash_pattern(self)"""
+        self.test_uptodate()
         return self.language.hash_pattern(self)
 
 
@@ -64,13 +91,46 @@ class PatternLanguage:
     Pattern Language class covers all the operations w.r.t. a specific pattern type.
     If a "pattern" is a variable, then "PatternLanguage" is its class/its type.
     """
-    TPattern = TypeVar("TPattern", bound=Pattern)  # type of pattern
     TProtoValue = TypeVar("TProtoValue")  # value from which a pattern can be constructed
+
+    ######################################
+    # Properties of the Pattern Language #
+    ######################################
+    def __init__(self, name: str = "PatternLanguage"):
+        self._pattern_class = None
+        self.name = name
+
+    @property
+    def PatternClass(self) -> type[Pattern]:
+        if self._pattern_class is None or self._pattern_class.language_hash != hash(self):
+            self._build_pattern_class()
+        return self._pattern_class
+
+    def __hash__(self) -> int:
+        """Hash value of the Pattern Language defined by its parameters"""
+        return hash((self.name,))
+
+    @property
+    def min_pattern(self) -> Optional[PatternClass]:
+        """Return the smallest pattern possible within the Pattern Language.
+
+        If the minimal pattern cannot be identified, return None.
+        """
+        raise NotImplementedError
+
+    @property
+    def max_pattern(self) -> Optional[PatternClass]:
+        """Return the greatest pattern possible within the Pattern Language.
+
+        If the maximal pattern cannot be identified, return None.
+        """
+        raise NotImplementedError
+
 
     ###################################
     # Operations on multiple Patterns #
     ###################################
-    def meet(self, *patterns: TPattern) -> TPattern:
+    def meet(self, *patterns: PatternClass) -> PatternClass:
         """Find the maximal common subpattern of `patterns`
 
         The resulting "meet" pattern is smaller (i.e. less precise) than all the input patterns,
@@ -79,7 +139,7 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
-    def join(self, *patterns: TPattern) -> TPattern:
+    def join(self, *patterns: PatternClass) -> PatternClass:
         """Find the minimal common superpattern of `patterns`
 
         The resulting "join" pattern is greater (i.e. more precise) than all the input patterns,
@@ -88,7 +148,7 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
-    def subtract(self, base: TPattern, *subtrahends: TPattern) -> TPattern:
+    def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
         """Minimise `base` pattern by removing `subtrahends` from it (if possible)
 
         The function might be useful when visualising and printing the patterns.
@@ -98,46 +158,46 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
-    def issubpattern(self, pattern: TPattern, other: TPattern) -> bool:
+    def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than or equal to the `other` one.
 
         The operation is reflexive, that is `issubpattern(pattern, pattern)` should always give `True`.
         """
         raise NotImplementedError
 
-    def issubpattern_proper(self, pattern: TPattern, other: TPattern) -> bool:
+    def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than the `other` one.
 
         The operation is irreflexive, that is `issubpattern_proper(pattern, pattern)` should always give `False`.
         """
         raise NotImplementedError
 
-    def issuperpattern(self, pattern: TPattern, other: TPattern) -> bool:
+    def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than or equal to the `other` one.
 
         The operation is reflexive, that is `issuperpattern(pattern, other)` should always give `True`.
         """
         raise NotImplementedError
 
-    def issuperpattern_proper(self, pattern: TPattern, other: TPattern) -> bool:
+    def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than to the `other` one.
 
         The operation is irreflexive, that is `issuperpattern_proper(pattern, other)` should always give `False`.
         """
         raise NotImplementedError
 
-    def isequal(self, pattern: TPattern, other: TPattern) -> bool:
+    def isequal(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is equal to the `other` one"""
         return pattern.value == other.value
 
     ###################################
     # Printing and Plotting a Pattern #
     ###################################
-    def format(self, pattern: TPattern, spec: str) -> str:
+    def format(self, pattern: PatternClass, spec: str) -> str:
         """Turn the pattern into a string in an f-string-like manner"""
         return f"{pattern.value:{spec}}"
 
-    def plot(self, pattern: TPattern, ax: plt.Axes = None, subpattern: TPattern = None, superpattern: TPattern = None, **kwargs) -> None:
+    def plot(self, pattern: PatternClass, ax: plt.Axes = None, subpattern: PatternClass = None, superpattern: PatternClass = None, **kwargs) -> None:
         """Visualise the pattern via Matplotlib.pyplot
 
         Depending on the specifics of the visualisation,
@@ -156,20 +216,40 @@ class PatternLanguage:
         """Transform a proto-value into a valid value of some pattern"""
         return value
 
+    def _build_pattern_class(self):
+        """Dynamically construct a Python class for a pattern of the Pattern Language"""
+        pattern_class = type("PatternClass", (Pattern,), {})
+        pattern_class.language_reference = self
+        pattern_class.language_hash = hash(self)
+        self._pattern_class = pattern_class
+
+    def create_pattern(self, value: TProtoValue | str) -> PatternClass:
+        """Create a new Pattern object based on the given `value`"""
+        if isinstance(value, Pattern):
+            value = value.value
+        if isinstance(value, str):
+            value = self.parse_string_description(value)
+        value = self.preprocess_value(value)
+        return self.PatternClass(value)
+
+    def __call__(self, value: TProtoValue | str) -> PatternClass:
+        """A shorthand for PatternLanguage.create_pattern(value)"""
+        return self.create_pattern(value)
+
     ##################################
     # Operations on a single Pattern #
     ##################################
-    def length(self, pattern: TPattern) -> int:
+    def length(self, pattern: PatternClass) -> int:
         """Compute the length of `pattern` i.e. the minimal number of atomic patterns required to generate this pattern"""
         raise NotImplementedError
 
 
-    def atomise(self, pattern: TPattern, atoms_configuration: Literal['min', 'max']) -> set[TPattern]:
+    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max']) -> set[PatternClass]:
         """Split the `pattern` into atomic patterns, i.e. the set of unsplittable patterns whose join is the `pattern`.
 
         Parameters
         ----------
-        pattern : TPattern
+        pattern : PatternClass
             The pattern to split.
         atoms_configuration: Literal['min', 'max']
             If 'max' then returns _all_ atomic (so "unsplittable") patterns whose join equals to the original pattern.
@@ -194,7 +274,7 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
-    def atomic_patterns(self, pattern: TPattern) -> set[TPattern]:
+    def atomic_patterns(self, pattern: PatternClass) -> set[PatternClass]:
         """Return the set of all less precise patterns that cannot be obtained by join of other patterns.
 
         Returns
@@ -209,25 +289,6 @@ class PatternLanguage:
         """
         return self.atomise(pattern, atoms_configuration='max')
 
-    def hash_pattern(self, pattern: TPattern) -> int:
+    def hash_pattern(self, pattern: PatternClass) -> int:
         """Compute the hash value of the `pattern`"""
         return hash(pattern.value)
-
-    ######################################
-    # Properties of the Pattern Language #
-    ######################################
-    @property
-    def min_pattern(self) -> Optional[TPattern]:
-        """Return the smallest pattern possible within the Pattern Language.
-
-        If the minimal pattern cannot be identified, return None.
-        """
-        raise NotImplementedError
-
-    @property
-    def max_pattern(self) -> Optional[TPattern]:
-        """Return the greatest pattern possible within the Pattern Language.
-
-        If the maximal pattern cannot be identified, return None.
-        """
-        raise NotImplementedError
