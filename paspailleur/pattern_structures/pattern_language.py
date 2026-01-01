@@ -1,5 +1,5 @@
 import ast
-from typing import TypeVar, Hashable, Literal, Optional, Self
+from typing import TypeVar, Hashable, Literal, Optional, Self, Callable
 
 from matplotlib import pyplot as plt
 
@@ -101,6 +101,15 @@ class Pattern(Hashable):
         return self.language.repr_pattern(self)
 
 
+def pattern_method(func: Callable) -> Callable:
+    func._is_pattern_method = True
+    return func
+
+
+def pattern_property(func: Callable) -> Callable:
+    func._is_pattern_property = True
+    return func
+
 
 class PatternLanguage:
     """
@@ -148,6 +157,48 @@ class PatternLanguage:
     def __str__(self) -> str:
         return f"PatternLanguage '{self.name}'"
 
+    @property
+    def pattern_methods(self) -> dict[str, Callable]:
+        """Dictionary of PatternLanguage methods that were registered as 'pattern method'
+
+        Pattern methods can be registered by decorating them with @pattern_method_decorator.
+        Pattern methods are then dynamically added to the PatternClass,
+        so that they can be called directly from a PatternClass object,
+        without explicitly referring to the original PatternLanguage.
+
+        For example, `isequal(pattern_a, pattern_b)` is registered as a pattern method,
+        so it is automatically added to the PatternClass under the same name:
+        `pattern_a.isequal(pattern_b) == isequal(pattern_a, pattern_b)`.
+
+        Important: The first argument of every pattern method should be of type PatternClass.
+        """
+        methods = {}
+        for methodname in dir(self.__class__):
+            method = getattr(self.__class__, methodname)
+            if hasattr(method, "_is_pattern_method"):
+                methods[methodname] = method
+
+        return methods
+
+    @property
+    def pattern_properties(self) -> dict[str, Callable]:
+        """Dictionary of PatternLanguage methods that were registered as 'pattern property'
+
+        Pattern properties can be registered by decorating the corresponding methods with @pattern_property.
+        Such methods will then appear in PatternClass as properties.
+
+        For example, method `length(pattern)` is registered as a pattern property,
+        so it is automatically added to the PatternClass as a property: `PatternClass.length`.
+
+        Important: Methods registered as pattern properties should take just one argument which should be of type PatternClass.
+        """
+        properties = {}
+        for methodname in dir(self.__class__):
+            method = getattr(self.__class__, methodname)
+            if hasattr(method, "_is_pattern_property"):
+                properties[methodname] = method
+
+        return properties
 
     ###################################
     # Operations on multiple Patterns #
@@ -208,6 +259,7 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
+    @pattern_method
     def isequal(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is equal to the `other` one"""
         return pattern.value == other.value
@@ -251,6 +303,18 @@ class PatternLanguage:
         pattern_class = type("PatternClass", (Pattern,), {})
         pattern_class.language_reference = self
         pattern_class.language_hash = hash(self)
+
+        def to_pattern_func(language_func):
+            def pattern_func(pattern, *args, **kwargs):
+                return language_func(self, pattern, *args, **kwargs)
+            return pattern_func
+
+        for methodname, method in self.pattern_methods.items():
+            setattr(pattern_class, methodname, to_pattern_func(method))
+
+        for propname, prop in self.pattern_properties.items():
+            setattr(pattern_class, propname, property(to_pattern_func(prop)))
+
         self._pattern_class = pattern_class
 
     def create_pattern(self, value: TProtoValue | str) -> PatternClass:
@@ -269,9 +333,10 @@ class PatternLanguage:
     ##################################
     # Operations on a single Pattern #
     ##################################
+    @pattern_property
     def length(self, pattern: PatternClass) -> int:
         """Compute the length of `pattern` i.e. the minimal number of atomic patterns required to generate this pattern"""
-        raise NotImplementedError
+        return len(self.atomise(pattern, atoms_configuration='min'))
 
 
     def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max']) -> set[PatternClass]:
@@ -304,6 +369,7 @@ class PatternLanguage:
         """
         raise NotImplementedError
 
+    @pattern_property
     def atomic_patterns(self, pattern: PatternClass) -> set[PatternClass]:
         """Return the set of all less precise patterns that cannot be obtained by join of other patterns.
 
