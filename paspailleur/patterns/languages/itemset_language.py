@@ -1,12 +1,13 @@
-import math
-from ast import literal_eval
 from functools import reduce
 from typing import Optional, Literal
 
 from matplotlib import pyplot as plt
 
 from .pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
-from collections.abc import Iterable, Hashable, Collection
+from collections.abc import Iterable, Hashable
+
+from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
+from . import plotters
 
 
 class ItemSetLanguage(PatternLanguage):
@@ -51,31 +52,7 @@ class ItemSetLanguage(PatternLanguage):
     #########################
     def parse_string_description(self, description: str) -> TProtoValue:
         """Transform a string into a value that one can use to make an ItemSet pattern"""
-        parsed_value = None
-
-        try:
-            parsed_value = literal_eval(description)
-        except Exception as e:
-            pass
-
-        if parsed_value is not None and isinstance(parsed_value, Iterable):
-            return frozenset(parsed_value)
-
-        if is_bounded := description.startswith(('(', '[', '{')) and description.endswith((')', ']', '}')):
-            description = description[1:-1]
-        value_iterator = description.split(',')
-        parsed_value = []
-        for v in value_iterator:
-            try:
-                new_v = literal_eval(v)
-            except:
-                new_v = v
-            parsed_value.append(new_v)
-
-        if parsed_value is not None:
-            return frozenset(parsed_value)
-
-        raise ValueError(f'Could not parse {description} as an ItemSet value')
+        return frozenset(parse_string_of_constants(description))
 
     def preprocess_value(self, value: TProtoValue) -> TValue:
         """Preprocess the value into a proper frozenset of items"""
@@ -109,7 +86,7 @@ class ItemSetLanguage(PatternLanguage):
         Returns
         -------
         atomic_patterns: set[PatternClass]
- å           The set of patterns, each representing an item in the `pattern`.
+            The set of patterns, each representing an item in the `pattern`.
         """
         return {self({v}) for v in pattern.value}
 
@@ -189,55 +166,16 @@ class ItemSetLanguage(PatternLanguage):
             vals = sorted(superpattern.value)
             vals_per_row = len(vals) if vals_per_row is None else vals_per_row
             activated = [v in pattern.value for v in vals]
-            self._plot_rectangles(
+            plotters.plot_rectangles(
                 ax, [self._stringify_value(v) for v in vals], vals_per_row,
                 [cmap(i) if is_active else 'lightgray' for i, is_active in enumerate(activated)],
                 [None if is_active else 'XXX' for is_active in activated],
                 activated
             )
         if type_ == 'wordcloud':
-            self._plot_wordcloud(
+            plotters.plot_wordcloud(
                 ax,
                 [self._stringify_value({v})[2:-2] for v in pattern.value],
                 [self._stringify_value({v})[2:-2] for v in superpattern.value],
                 #map(self._stringify_value, pattern.value), map(self._stringify_value, superpattern.value),
                 random_state, scale_font_with_length)
-
-    @staticmethod
-    def _plot_rectangles(
-            ax: plt.Axes, values: Collection[str], n_vals_per_row: int,
-            colors: list, hatches: list, fills: list[bool],
-    ):
-        ax.set_xlim((0, n_vals_per_row))
-        ax.set_ylim((0, math.ceil(len(values) / n_vals_per_row)))
-        ax.set_xticks([]); ax.set_yticks([])
-        ax.axis('off')
-
-        for i, v in enumerate(values):
-            x, y = i % n_vals_per_row, i // n_vals_per_row
-            rect = plt.Rectangle((x, y), 1, 1, color=colors[i],
-                                 hatch=hatches[i], fill=fills[i])
-            ax.add_patch(rect)
-            ax.text(x + 0.5, y + 0.5, v, ha='center', va='center')
-
-    @staticmethod
-    def _plot_wordcloud(
-            ax: plt.Axes,
-            pattern_value: Iterable[str],
-            superpattern_value: Iterable[str],
-            random_state: int, scale_font_with_length: bool
-    ) -> None:
-        """Visualise the pattern via matplotlib.pyplot"""
-        from wordcloud import WordCloud
-        wc = WordCloud(background_color="white", repeat=False, random_state=random_state)
-        freqs = {
-            item: 1 / len(item)
-            if scale_font_with_length else 1
-            for item in superpattern_value
-        }
-        wc.generate_from_frequencies(freqs)
-        activated = {f"{item}" for item in pattern_value}
-        wc.layout_ = [entry[:-1]+(entry[-1] if entry[0][0] in activated else 'lightgray',) for entry in wc.layout_]
-
-        ax.axis('off')
-        ax.imshow(wc, interpolation="bilinear")
