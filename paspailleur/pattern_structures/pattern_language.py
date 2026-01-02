@@ -18,9 +18,29 @@ class ObsoletePatternError(Exception):
 class Pattern(Hashable):
     """
     Each Pattern is a frozen variable that one can use describe "real-world" objects.
-    The pattern's value in its `value` property, and all operations on the pattern are defined by its `language`.
-    An object of Pattern class represents a constant
-    whose value is defined by `value` and whose type is defined by a PatternLanguage.
+    The pattern is fully described by its `value` property, and all operations on the pattern are defined by its `Language`.
+
+    Attributes
+    ----------
+    value: TValue
+        Pattern's value.
+        Whatever (hashable) value that contains _all_ the information about the pattern
+        and that can be used to re-create the pattern.
+    Language: PatternLanguage
+        A reference to the PatternLanguage that created the said pattern.
+
+    All other pattern properties come as a shorthand for the respective methods of the Language.
+    For example, `pattern.length` is a shorthand for `pattern.Language.length(pattern)`.
+
+    Methods
+    -------
+    test_uptodate(raise_exception: bool):
+        Test if the pattern still belongs to the Language who created it.
+        That is, if the Language of the pattern can still create this pattern
+        (or if some parameters of the Language have been updated and the pattern is no longer supported).
+
+    All other methods come as a shorthand for the respective methods of the Language.
+    For example, `pattern.isequal(other)` is a shorthand for `pattern.Language.isequal(other)`.
     """
     __slots__ = "_value", '_language_reference', '_language_hash'
     _language_reference: "PatternLanguage"
