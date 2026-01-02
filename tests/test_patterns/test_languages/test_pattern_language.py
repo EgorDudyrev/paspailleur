@@ -2,7 +2,7 @@ from functools import reduce
 
 import pytest
 
-from paspailleur.patterns.pattern_language import PatternLanguage, pattern_method
+from paspailleur.patterns.languages.pattern_language import PatternLanguage, pattern_method
 
 
 def test_init():
