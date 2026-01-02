@@ -1,8 +1,13 @@
 import ast
+from collections.abc import Iterator
 from typing import TypeVar, Literal, Optional, Self, Callable
 
 from matplotlib import pyplot as plt
 from paspailleur.patterns.pattern import Pattern, TValue
+
+
+class ImpossiblePatternError(ValueError):
+    pass
 
 
 def pattern_method(func: Callable) -> Callable:
@@ -107,6 +112,10 @@ class PatternLanguage:
     ###################################
     # Operations on multiple Patterns #
     ###################################
+    def values(self, *patterns: PatternClass) -> Iterator[TValue]:
+        """Extract values from the given patterns"""
+        return (p.value for p in patterns)
+
     def meet(self, *patterns: PatternClass) -> PatternClass:
         """Find the maximal common subpattern of `patterns`
 
@@ -173,15 +182,25 @@ class PatternLanguage:
     ###################################
     def stringify_pattern(self, pattern: PatternClass) -> str:
         """Return a short string representation of the `pattern`"""
-        return str(pattern.value)
+        return self._stringify_value(pattern.value)
+
+    def _stringify_value(self, value: TValue) -> str:
+        """Return a string representation of the `value`"""
+        return str(value)
 
     def repr_pattern(self, pattern: PatternClass) -> str:
         """Return a detailed string representation of the `pattern`"""
-        return f"{repr(self)}({repr(pattern.value)})"
+        return f"{repr(self)}({self._repr_value(pattern.value)})"
+
+    def _repr_value(self, value: TValue) -> str:
+        return repr(value)
 
     def format_pattern(self, pattern: PatternClass, spec: str) -> str:
         """Turn the pattern into a string in an f-string-like manner"""
-        return f"{pattern.value:{spec}}"
+        return self._format_value(pattern.value, spec)
+
+    def _format_value(self, value: TValue, spec: str) -> str:
+        return f"{value:{spec}}"
 
     def plot(self, pattern: PatternClass, ax: plt.Axes = None, subpattern: PatternClass = None, superpattern: PatternClass = None, **kwargs) -> None:
         """Visualise the pattern via Matplotlib.pyplot
@@ -256,7 +275,7 @@ class PatternLanguage:
 
         Returns
         -------
-        atomic_patterns: set[Self]
+        atomic_patterns: set[PatternClass]
             The set of atomic patterns, i.e. the set of unsplittable patterns whose join equals to the pattern.
 
 
@@ -279,7 +298,7 @@ class PatternLanguage:
 
         Returns
         -------
-        atoms: set[Self]
+        atomic_patterns: set[PatternClass]
             A set of atomic patterns.
 
         Raises
