@@ -17,12 +17,14 @@ class ObsoletePatternError(Exception):
 
 class Pattern(Hashable):
     """
+    Each Pattern is a frozen variable that one can use describe "real-world" objects.
+    The pattern's value in its `value` property, and all operations on the pattern are defined by its `language`.
     An object of Pattern class represents a constant
     whose value is defined by `value` and whose type is defined by a PatternLanguage.
     """
-    __slots__ = "_value",
-    language_reference: "PatternLanguage"
-    language_hash: int
+    __slots__ = "_value", '_language_reference', '_language_hash'
+    _language_reference: "PatternLanguage"
+    _language_hash: int
 
     def __init__(self, value: TValue) -> None:
         self._value = value
@@ -33,14 +35,14 @@ class Pattern(Hashable):
         return self._value
 
     @property
-    def language(self) -> "PatternLanguage":
-        return self.language_reference
+    def Language(self) -> "PatternLanguage":
+        return self._language_reference
 
     def test_uptodate(self, raise_exception: bool = True) -> bool:
-        if self.language_hash == hash(self.language):
+        if self._language_hash == hash(self.Language):
             return True
 
-        is_uptodate = self.language.isequal(self, self.language(self))
+        is_uptodate = self.Language.isequal(self, self.Language(self))
         if not is_uptodate and raise_exception:
             raise ObsoletePatternError(self)
         return is_uptodate
@@ -48,57 +50,57 @@ class Pattern(Hashable):
     def __and__(self, other: Self) -> Self:
         """A shorthand for self.meet(other)... which is a shorthand for self.language.meet(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.meet(self, other)
+        return self.Language.meet(self, other)
 
     def __or__(self, other: Self) -> Self:
         """A shorthand for self.join(other) which is a shorthand for self.language.join(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.join(self, other)
+        return self.Language.join(self, other)
 
     def __sub__(self, other):
         """A shorthand for self.subtract(other) which is a shorthand for self.language.subtract(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.subtract(self, other)
+        return self.Language.subtract(self, other)
 
     def __len__(self) -> int:
         """A shorthand for self.language.length(self)"""
         self.test_uptodate()
-        return self.language.length(self)
+        return self.Language.length(self)
 
     def __eq__(self, other: Self) -> bool:
         """A shorthand for self.language.isequal(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.isequal(self, other)
+        return self.Language.isequal(self, other)
 
     def __le__(self, other: Self) -> bool:
         """A shorthand for self.language.issubpattern(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.issubpattern(self, other)
+        return self.Language.issubpattern(self, other)
 
     def __lt__(self, other: Self) -> bool:
         """A shorthand for self.language.issubpattern_proper(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.language.issubpattern_proper(self, other)
+        return self.Language.issubpattern_proper(self, other)
 
     def __hash__(self) -> int:
         """A shorthand for self.language.hash_pattern(self)"""
         self.test_uptodate()
-        return self.language.hash_pattern(self)
+        return self.Language.hash_pattern(self)
 
     def __format__(self, format_spec) -> str:
         """A shorthand for self.language.format(self, format_spec)"""
         self.test_uptodate()
-        return self.language.format_pattern(self, format_spec)
+        return self.Language.format_pattern(self, format_spec)
 
     def __str__(self) -> str:
         """A shorthand for self.language.pattern_to_string(self)"""
         self.test_uptodate()
-        return self.language.stringify_pattern(self)
+        return self.Language.stringify_pattern(self)
 
     def __repr__(self) -> str:
         """A shorthand for self.language.repr_pattern(self)"""
         self.test_uptodate()
-        return self.language.repr_pattern(self)
+        return self.Language.repr_pattern(self)
 
 
 def pattern_method(func: Callable) -> Callable:
@@ -127,7 +129,7 @@ class PatternLanguage:
 
     @property
     def PatternClass(self) -> type[Pattern]:
-        if self._pattern_class is None or self._pattern_class.language_hash != hash(self):
+        if self._pattern_class is None or self._pattern_class._language_hash != hash(self):
             self._build_pattern_class()
         return self._pattern_class
 
@@ -301,8 +303,8 @@ class PatternLanguage:
     def _build_pattern_class(self):
         """Dynamically construct a Python class for a pattern of the Pattern Language"""
         pattern_class = type("PatternClass", (Pattern,), {})
-        pattern_class.language_reference = self
-        pattern_class.language_hash = hash(self)
+        pattern_class._language_reference = self
+        pattern_class._language_hash = hash(self)
 
         def to_pattern_func(language_func):
             def pattern_func(pattern, *args, **kwargs):
