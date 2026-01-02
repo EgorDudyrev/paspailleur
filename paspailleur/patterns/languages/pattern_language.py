@@ -1,6 +1,6 @@
 import ast
 from collections.abc import Iterator
-from typing import TypeVar, Literal, Optional, Self, Callable
+from typing import TypeVar, Literal, Optional, Callable
 
 from matplotlib import pyplot as plt
 from paspailleur.patterns.pattern import Pattern, TValue
@@ -262,7 +262,7 @@ class PatternLanguage:
         return len(self.atomise(pattern, atoms_configuration='min'))
 
 
-    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max']) -> set[PatternClass]:
+    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> set[PatternClass]:
         """Split the `pattern` into atomic patterns, i.e. the set of unsplittable patterns whose join is the `pattern`.
 
         Parameters

@@ -5,8 +5,8 @@ from typing import Optional, Literal
 
 from matplotlib import pyplot as plt
 
-from pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
-from collections.abc import Iterable, Hashable, Sized, Collection
+from .pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
+from collections.abc import Iterable, Hashable, Collection
 
 
 class ItemSetLanguage(PatternLanguage):
@@ -43,7 +43,7 @@ class ItemSetLanguage(PatternLanguage):
     @property
     def max_pattern(self) -> Optional[PatternClass]:
         """Return the largest possible ItemSet pattern, which is the `item_universe`"""
-        return self.item_universe
+        return self(self.item_universe)
 
 
     #########################
@@ -96,7 +96,7 @@ class ItemSetLanguage(PatternLanguage):
         return len(pattern.value)
 
     @pattern_method
-    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max']) -> set[PatternClass]:
+    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> set[PatternClass]:
         """Split ItemSet pattern into a set of singleton item pattern.
 
         Parameters
@@ -109,17 +109,51 @@ class ItemSetLanguage(PatternLanguage):
         Returns
         -------
         atomic_patterns: set[PatternClass]
-            The set of patterns, each representing an item in the `pattern`.
+ å           The set of patterns, each representing an item in the `pattern`.
         """
-        return {self(v) for v in pattern.value}
+        return {self({v}) for v in pattern.value}
 
 
     ###################################
     # Operations on multiple Patterns #
     ###################################
     @pattern_method
+    def meet(self, *patterns: PatternClass) -> PatternClass:
+        """Find the maximal common sub-itemset of `patterns`, i.e. intersect the itemsets"""
+        if len(patterns) == 0:
+            return self.max_pattern
+        return self(reduce(frozenset.intersection, self.values(*patterns)))
+
+    @pattern_method
+    def join(self, *patterns: PatternClass) -> PatternClass:
+        """Find the minimal common super-itemset of `patterns`, i.e. the union of the itemsets"""
+        if len(patterns) == 0:
+            return self.min_pattern
+        return self(reduce(frozenset.union, self.values(*patterns)))
+
+    @pattern_method
+    def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+        """Test if `pattern` is less precise (or equal) than `other`, i.e. if `pattern` contains all items of `other`"""
+        return pattern.value <= other.value
+
+    @pattern_method
+    def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+        """Test if `pattern` is more precise (or equal) than `other`, i.e. if all items of `pattern` lie in `other`"""
+        return pattern.value >= other.value
+
+    @pattern_method
+    def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+        """Test if `pattern` is strictly less precise than `other`, i.e. if `other` contains all items of `pattern` plus some more"""
+        return pattern.value < other.value
+
+    @pattern_method
+    def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+        """Test if `pattern` is strictly more precise than `other`, i.e. if `pattern` contains all items of `other` plus some more"""
+        return pattern.value > other.value
+
+    @pattern_method
     def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
-        subtracted_value = base.value - reduce(frozenset.union, self.values(subtrahends), frozenset())
+        subtracted_value = base.value - reduce(frozenset.union, self.values(*subtrahends), frozenset())
         return self(subtracted_value)
 
 
@@ -133,7 +167,7 @@ class ItemSetLanguage(PatternLanguage):
         return repr(set(value))
 
     def _format_value(self, value: TValue, spec: str) -> str:
-        return f"{str(value):{spec}}"
+        return f"{set(value):{spec}}"
 
     @pattern_method
     def plot(
@@ -164,7 +198,9 @@ class ItemSetLanguage(PatternLanguage):
         if type_ == 'wordcloud':
             self._plot_wordcloud(
                 ax,
-                map(self._stringify_value, pattern.value), map(self._stringify_value, superpattern.value),
+                [self._stringify_value({v})[2:-2] for v in pattern.value],
+                [self._stringify_value({v})[2:-2] for v in superpattern.value],
+                #map(self._stringify_value, pattern.value), map(self._stringify_value, superpattern.value),
                 random_state, scale_font_with_length)
 
     @staticmethod
