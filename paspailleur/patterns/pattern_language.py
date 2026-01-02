@@ -2,7 +2,7 @@ import ast
 from typing import TypeVar, Literal, Optional, Self, Callable
 
 from matplotlib import pyplot as plt
-from paspailleur.pattern_structures.pattern import Pattern, TValue
+from paspailleur.patterns.pattern import Pattern, TValue
 
 
 def pattern_method(func: Callable) -> Callable:

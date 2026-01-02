@@ -3,7 +3,7 @@ import math
 import pytest
 from frozendict import frozendict
 
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns import built_in_patterns as bip
 
 
 def test_ItemSetPattern():

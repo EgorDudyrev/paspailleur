@@ -11,7 +11,7 @@ from bitarray.util import zeros as bazeros, subset as basubset, count_and
 
 from paspailleur.algorithms import base_functions as bfuncs
 from paspailleur.algorithms.base_functions import iterate_antichains
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 
 
 # TODO: Rewrite Lindig algorithm with the new Pattern Structure architecture

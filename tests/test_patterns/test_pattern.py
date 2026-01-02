@@ -1,4 +1,4 @@
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 from bitarray import frozenbitarray as fbarray
 
 

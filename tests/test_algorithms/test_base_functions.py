@@ -1,8 +1,8 @@
 from bitarray import bitarray, frozenbitarray as fbarray
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 
 from paspailleur.algorithms import base_functions as bfunc
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns import built_in_patterns as bip
 
 
 def test_rearrange_indices():

@@ -5,8 +5,8 @@ from typing import Union, TypeVar
 import numpy as np
 import pandas as pd
 
-from paspailleur.pattern_structures.pattern import Pattern
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns.pattern import Pattern
+from paspailleur.patterns import built_in_patterns as bip
 
 TPattern = TypeVar('TPattern', bound=Pattern)
 

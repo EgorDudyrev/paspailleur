@@ -8,7 +8,7 @@ from tqdm.auto import tqdm
 
 from caspailleur.order import inverse_order
 from paspailleur.algorithms import base_functions as bfuncs
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 
 
 #from paspailleur.pattern_structures.pattern_structure import PatternStructure

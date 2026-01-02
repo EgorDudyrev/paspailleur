@@ -3,7 +3,7 @@ from collections import OrderedDict
 from bitarray import bitarray, frozenbitarray as fbarray
 
 import paspailleur.algorithms.base_functions as bfuncs
-import paspailleur.pattern_structures.built_in_patterns as bip
+import paspailleur.patterns.built_in_patterns as bip
 import paspailleur.algorithms.mine_equivalence_classes as mec
 
 

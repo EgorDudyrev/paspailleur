@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from paspailleur.pattern_structures import pattern_factory as pf, built_in_patterns as bip
+from paspailleur.patterns import pattern_factory as pf, built_in_patterns as bip
 
 
 def test_pattern_factory():

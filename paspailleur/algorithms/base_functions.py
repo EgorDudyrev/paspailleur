@@ -8,7 +8,7 @@ from bitarray.util import zeros as bazeros, subset as basubset
 from tqdm.auto import tqdm
 
 from caspailleur.order import sort_intents_inclusion, inverse_order
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 
 
 def extension(pattern: Pattern, objects_per_pattern: dict[Pattern, bitarray]) -> bitarray:

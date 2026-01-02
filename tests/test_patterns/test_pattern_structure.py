@@ -6,9 +6,9 @@ import pandas as pd
 import pytest
 
 from paspailleur import from_pandas
-from paspailleur.pattern_structures.pattern_structure import PatternStructure
-from paspailleur.pattern_structures.pattern import Pattern
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns.pattern_structure import PatternStructure
+from paspailleur.patterns.pattern import Pattern
+from paspailleur.patterns import built_in_patterns as bip
 from paspailleur.algorithms import mine_equivalence_classes as mec
 
 from bitarray import frozenbitarray as fbarray, bitarray
