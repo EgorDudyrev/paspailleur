@@ -131,8 +131,8 @@ class ItemSetLanguage(PatternLanguage):
         return pattern.value > other.value
 
     @pattern_method
-    def subtract(self, base: Pattern, *subtrahends: Pattern) -> Pattern:
-        subtracted_value = base.value - reduce(frozenset.union, self.values(*subtrahends), frozenset())
+    def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
+        subtracted_value = pattern.value - reduce(frozenset.union, self.values(*others), frozenset())
         return self(subtracted_value)
 
 

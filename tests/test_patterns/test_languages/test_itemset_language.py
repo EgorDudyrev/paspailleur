@@ -72,7 +72,7 @@ def test_subtract():
     b = PL([1, 2, 6])
     c = PL([5])
     diff_true = PL([3, 4])
-    diff = PL.subtract(a, b, c)
+    diff = PL.difference(a, b, c)
     assert diff == diff_true
 
     assert a - b - c == diff_true

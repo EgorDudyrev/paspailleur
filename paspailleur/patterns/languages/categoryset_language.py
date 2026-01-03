@@ -122,11 +122,11 @@ class CategorySetLanguage(PatternLanguage):
         return pattern.value < other.value
 
     @pattern_method
-    def subtract(self, base: Pattern, *subtrahends: Pattern) -> Pattern:
+    def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
         if self.category_universe is None:
-            return base
-        subtrahend_atoms = reduce(frozenset.union, (p.atomise('max') for p in subtrahends))
-        diff = base.atomise('max') - subtrahend_atoms
+            return pattern
+        subtrahend_atoms = reduce(frozenset.union, (self.atomise(p, 'max') for p in others))
+        diff = self.atomise(pattern, 'max') - subtrahend_atoms
         return self.join(*diff)
 
     ###################################

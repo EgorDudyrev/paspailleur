@@ -165,8 +165,8 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_method
-    def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
-        """Minimise `base` pattern by removing `subtrahends` from it (if possible)
+    def difference(self, pattern: PatternClass, *others: PatternClass) -> PatternClass:
+        """Minimise `pattern` pattern by removing `others` from it (if possible)
 
         The function might be useful when visualising and printing the patterns.
         For example, when printing implication `p`=>`q` where both `p` and `q` are patterns from the same language,

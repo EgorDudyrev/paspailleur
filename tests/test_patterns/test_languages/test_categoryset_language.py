@@ -75,10 +75,10 @@ def test_length():
     assert len(a) == 1
 
 
-def test_subtract():
+def test_difference():
     PL = CategorySetLanguage()
     a = PL(['a'])
-    assert PL.subtract(a, 42) == a  # no category universe is defined, so we expect to get the pattern itself for  expect None for any input
+    assert PL.difference(a, 42) == a  # no category universe is defined, so we expect to get the pattern itself for  expect None for any input
 
     PL.category_universe = frozenset('abcde')
     ab = PL(['a', 'b'])
@@ -86,12 +86,12 @@ def test_subtract():
     acde = PL(['a', 'c', 'd', 'e'])
     abde = PL(['a', 'b', 'd', 'e'])
 
-    assert PL.subtract(ab, a) == PL.min_pattern
+    assert PL.difference(ab, a) == PL.min_pattern
     assert ab - a == PL.min_pattern
 
-    assert PL.subtract(a, ab) == acde
+    assert PL.difference(a, ab) == acde
     assert a - ab == acde
 
-    assert PL.subtract(ab, ac) == abde
+    assert PL.difference(ab, ac) == abde
     assert ab - ac == abde
 

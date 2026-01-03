@@ -77,7 +77,7 @@ class Pattern(Hashable):
     def __sub__(self, other):
         """A shorthand for self.subtract(other) which is a shorthand for self.language.subtract(self, other)"""
         for p in [self, other]: p.test_uptodate()
-        return self.Language.subtract(self, other)
+        return self.Language.difference(self, other)
 
     def __len__(self) -> int:
         """A shorthand for self.language.length(self)"""
