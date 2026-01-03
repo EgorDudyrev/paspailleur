@@ -3,7 +3,8 @@ from typing import Optional, Literal
 
 from matplotlib import pyplot as plt
 
-from .pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
+from paspailleur.patterns.pattern import Pattern
+from paspailleur.patterns.languages.pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
 from collections.abc import Iterable, Hashable
 
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
@@ -30,12 +31,12 @@ class ItemSetLanguage(PatternLanguage):
         self.item_universe: Optional = frozenset(item_universe) if item_universe is not None else None
 
     @property
-    def min_pattern(self) -> PatternClass:
+    def min_pattern(self) -> Pattern:
         """Return the smallest possible ItemSet pattern, which is the emptyset"""
         return self(set())
 
     @property
-    def max_pattern(self) -> Optional[PatternClass]:
+    def max_pattern(self) -> Optional[Pattern]:
         """Return the largest possible ItemSet pattern, which is the `item_universe`"""
         return self(self.item_universe)
 
@@ -69,24 +70,24 @@ class ItemSetLanguage(PatternLanguage):
     # Operations on a single Pattern #
     ##################################
     @pattern_property
-    def length(self, pattern: PatternClass) -> int:
+    def length(self, pattern: Pattern) -> int:
         """Number of items in the itemset"""
         return len(pattern.value)
 
     @pattern_method
-    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> set[PatternClass]:
+    def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Pattern]:
         """Split ItemSet pattern into a set of singleton item pattern.
 
         Parameters
         ----------
-        pattern : PatternClass
+        pattern : Pattern
             The pattern to split.
         atoms_configuration: Literal['min', 'max']
             Does not affect the output when applied to ItemSetLanguage. Is required for the compatibility reasons.
 
         Returns
         -------
-        atomic_patterns: set[PatternClass]
+        atomic_patterns: set[Pattern]
             The set of patterns, each representing an item in the `pattern`.
         """
         return {self({v}) for v in pattern.value}
@@ -96,41 +97,41 @@ class ItemSetLanguage(PatternLanguage):
     # Operations on multiple Patterns #
     ###################################
     @pattern_method
-    def meet(self, *patterns: PatternClass) -> PatternClass:
+    def meet(self, *patterns: Pattern) -> Pattern:
         """Find the maximal common sub-itemset of `patterns`, i.e. intersect the itemsets"""
         if len(patterns) == 0:
             return self.max_pattern
         return self(reduce(frozenset.intersection, self.values(*patterns)))
 
     @pattern_method
-    def join(self, *patterns: PatternClass) -> PatternClass:
+    def join(self, *patterns: Pattern) -> Pattern:
         """Find the minimal common super-itemset of `patterns`, i.e. the union of the itemsets"""
         if len(patterns) == 0:
             return self.min_pattern
         return self(reduce(frozenset.union, self.values(*patterns)))
 
     @pattern_method
-    def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is less precise (or equal) than `other`, i.e. if `pattern` contains all items of `other`"""
         return pattern.value <= other.value
 
     @pattern_method
-    def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is more precise (or equal) than `other`, i.e. if all items of `pattern` lie in `other`"""
         return pattern.value >= other.value
 
     @pattern_method
-    def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is strictly less precise than `other`, i.e. if `other` contains all items of `pattern` plus some more"""
         return pattern.value < other.value
 
     @pattern_method
-    def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is strictly more precise than `other`, i.e. if `pattern` contains all items of `other` plus some more"""
         return pattern.value > other.value
 
     @pattern_method
-    def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
+    def subtract(self, base: Pattern, *subtrahends: Pattern) -> Pattern:
         subtracted_value = base.value - reduce(frozenset.union, self.values(*subtrahends), frozenset())
         return self(subtracted_value)
 
@@ -149,8 +150,8 @@ class ItemSetLanguage(PatternLanguage):
 
     @pattern_method
     def plot(
-            self, pattern: PatternClass,
-            ax: plt.Axes = None, superpattern: PatternClass = None, type_: Literal['grid', 'wordcloud'] = 'wordcloud',
+            self, pattern: Pattern,
+            ax: plt.Axes = None, superpattern: Pattern = None, type_: Literal['grid', 'wordcloud'] = 'wordcloud',
             cmap=plt.cm.get_cmap('Accent'), vals_per_row: int = None,
             random_state=42, scale_font_with_length: bool = True,
             **kwargs

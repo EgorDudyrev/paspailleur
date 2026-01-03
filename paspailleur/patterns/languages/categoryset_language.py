@@ -5,6 +5,7 @@ from typing import Optional, Literal
 from matplotlib import pyplot as plt
 
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
+from paspailleur.patterns.pattern import Pattern
 from paspailleur.patterns.languages.pattern_language import PatternLanguage, ImpossiblePatternError, pattern_property, \
     pattern_method
 from paspailleur.patterns.pattern import Pattern
@@ -28,17 +29,12 @@ class CategorySetLanguage(PatternLanguage):
         self.category_universe: Optional = frozenset(category_universe) if category_universe is not None else None
 
     @property
-    def PatternClass(self) -> type[Pattern]:  # redefine PatternClass property for the sake of TypeHints
-        return super().PatternClass
-
-
-    @property
-    def min_pattern(self) -> Optional[PatternClass]:
+    def min_pattern(self) -> Optional[Pattern]:
         """Return the least precise CategorySet pattern that covers all the `category_universe`"""
         return self(self.category_universe) if self.category_universe else None
     
     @property
-    def max_pattern(self) -> PatternClass:
+    def max_pattern(self) -> Pattern:
         """Return the most precise CategorySet pattern that covers no categories at all"""
         return self(set())
 
@@ -72,14 +68,14 @@ class CategorySetLanguage(PatternLanguage):
     # Operations on a single Pattern #
     ##################################
     @pattern_property
-    def length(self, pattern: PatternClass) -> Optional[int]:
+    def length(self, pattern: Pattern) -> Optional[int]:
         """How many categories to remove from category_universe to get to this pattern"""
         if self.category_universe is None:
             return None
         return len(self.category_universe) - len(pattern.value)
 
     @pattern_method
-    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> Optional[set[PatternClass]]:
+    def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> Optional[set[Pattern]]:
         """Split CategorySet pattern into its subpatterns that contain all-but-one categories from category_universe
 
         A way to think about this is that, if `pattern` "negates" _n_ categories (so, _n_ = len(pattern.value)-len(category_universe)),
@@ -93,41 +89,41 @@ class CategorySetLanguage(PatternLanguage):
     # Operations on multiple Patterns #
     ###################################
     @pattern_method
-    def meet(self, *patterns: PatternClass) -> PatternClass:
+    def meet(self, *patterns: Pattern) -> Pattern:
         """Find the maximal common sub-CategorySet of `patterns`, i.e. the union of CategorySets from each pattern"""
         if len(patterns) == 0:
             return self.max_pattern
         return self(reduce(frozenset.union, self.values(*patterns)))
 
     @pattern_method
-    def join(self, *patterns: PatternClass) -> Optional[PatternClass]:
+    def join(self, *patterns: Pattern) -> Optional[Pattern]:
         """Find the minimal common super-CategorySet of `patterns`, i.e. the intersection of CategorySets from each pattern"""
         if len(patterns) == 0:
             return self.min_pattern
         return self(reduce(frozenset.intersection, self.values(*patterns)))
 
     @pattern_method
-    def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is less precise (or equal) than `other`, i.e. if `pattern` covers all categories of `other`"""
         return pattern.value >= other.value
 
     @pattern_method
-    def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is more precise (or equal) than `other`, i.e. if `pattern` covers only a part of categories of `other`"""
         return pattern.value <= other.value
 
     @pattern_method
-    def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is strictly less precise than `other`, i.e. if `pattern` covers all categories of `other` and some more"""
         return pattern.value > other.value
 
     @pattern_method
-    def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is strictly more precise than `other`, i.e. if `pattern` contains all items of `other` plus some more"""
         return pattern.value < other.value
 
     @pattern_method
-    def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
+    def subtract(self, base: Pattern, *subtrahends: Pattern) -> Pattern:
         if self.category_universe is None:
             return base
         subtrahend_atoms = reduce(frozenset.union, (p.atomise('max') for p in subtrahends))
@@ -148,8 +144,8 @@ class CategorySetLanguage(PatternLanguage):
 
     @pattern_method
     def plot(
-            self, pattern: PatternClass,
-            ax: plt.Axes = None, subpattern: PatternClass = None, type_: Literal['grid', 'wordcloud'] = 'wordcloud',
+            self, pattern: Pattern,
+            ax: plt.Axes = None, subpattern: Pattern = None, type_: Literal['grid', 'wordcloud'] = 'wordcloud',
             cmap=plt.cm.get_cmap('Accent'), vals_per_row: int = None,
             random_state: int = 42, scale_font_with_length: bool = True,
             **kwargs
