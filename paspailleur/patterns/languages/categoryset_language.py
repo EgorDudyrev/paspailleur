@@ -102,25 +102,27 @@ class CategorySetLanguage(PatternLanguage):
     @pattern_method
     def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is less precise (or equal) than `other`, i.e. if `pattern` covers all categories of `other`"""
-        return pattern.value <= other.value
+        return pattern.value >= other.value
 
     @pattern_method
     def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is more precise (or equal) than `other`, i.e. if `pattern` covers only a part of categories of `other`"""
-        return self.issubpattern(other, pattern)
+        return pattern.value <= other.value
 
     @pattern_method
     def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is strictly less precise than `other`, i.e. if `pattern` covers all categories of `other` and some more"""
-        return self.issubpattern(pattern, other) and not self.isequal(pattern, other)
+        return pattern.value > other.value
 
     @pattern_method
     def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is strictly more precise than `other`, i.e. if `pattern` contains all items of `other` plus some more"""
-        return self.issuperpattern_proper(other, pattern)
+        return pattern.value < other.value
 
     @pattern_method
     def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
+        if self.category_universe is None:
+            return base
         subtrahend_atoms = reduce(frozenset.union, (p.atomise('max') for p in subtrahends))
         diff = base.atomise('max') - subtrahend_atoms
         return self.join(*diff)
