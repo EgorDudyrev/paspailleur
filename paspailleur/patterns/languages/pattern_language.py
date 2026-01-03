@@ -1,6 +1,6 @@
 import ast
 from collections.abc import Iterator
-from typing import TypeVar, Literal, Optional, Callable
+from typing import TypeVar, Literal, Callable
 
 from frozendict import frozendict
 from matplotlib import pyplot as plt
@@ -43,7 +43,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         return hash(frozendict(self.get_params()))
 
     @property
-    def min_pattern(self) -> Optional[PatternClass]:
+    def min_pattern(self) -> Pattern:
         """Return the smallest pattern possible within the Pattern Language.
 
         If the minimal pattern cannot be identified, return None.
@@ -51,7 +51,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @property
-    def max_pattern(self) -> Optional[PatternClass]:
+    def max_pattern(self) -> Pattern:
         """Return the greatest pattern possible within the Pattern Language.
 
         If the maximal pattern cannot be identified, return None.
@@ -129,12 +129,12 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
     ###################################
     # Operations on multiple Patterns #
     ###################################
-    def values(self, *patterns: PatternClass) -> Iterator[TValue]:
+    def values(self, *patterns: Pattern) -> Iterator[TValue]:
         """Extract values from the given patterns"""
         return (p.value for p in patterns)
 
     @pattern_method
-    def meet(self, *patterns: PatternClass) -> PatternClass:
+    def meet(self, *patterns: Pattern) -> Pattern:
         """Find the maximal common subpattern of `patterns`
 
         The resulting "meet" pattern is smaller (i.e. less precise) than all the input patterns,
@@ -144,7 +144,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_method
-    def join(self, *patterns: PatternClass) -> PatternClass:
+    def join(self, *patterns: Pattern) -> Pattern:
         """Find the minimal common superpattern of `patterns`
 
         The resulting "join" pattern is greater (i.e. more precise) than all the input patterns,
@@ -154,7 +154,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_method
-    def difference(self, pattern: PatternClass, *others: PatternClass) -> PatternClass:
+    def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
         """Minimise `pattern` pattern by removing `others` from it (if possible)
 
         The function might be useful when visualising and printing the patterns.
@@ -165,7 +165,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_method
-    def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than or equal to the `other` one.
 
         The operation is reflexive, that is `issubpattern(pattern, pattern)` should always give `True`.
@@ -173,7 +173,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_method
-    def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issubpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than the `other` one.
 
         The operation is irreflexive, that is `issubpattern_proper(pattern, pattern)` should always give `False`.
@@ -181,7 +181,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         return self.issubpattern(pattern, other) and not self.isequal(pattern, other)
 
     @pattern_method
-    def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than or equal to the `other` one.
 
         The operation is reflexive, that is `issuperpattern(pattern, other)` should always give `True`.
@@ -189,7 +189,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         return self.issubpattern(other, pattern)
 
     @pattern_method
-    def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def issuperpattern_proper(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than to the `other` one.
 
         The operation is irreflexive, that is `issuperpattern_proper(pattern, other)` should always give `False`.
@@ -197,14 +197,14 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         return self.issuperpattern(other, pattern) and not self.isequal(other, pattern)
 
     @pattern_method
-    def isequal(self, pattern: PatternClass, other: PatternClass) -> bool:
+    def isequal(self, pattern: Pattern, other: Pattern) -> bool:
         """Test if `pattern` is equal to the `other` one"""
         return pattern.value == other.value
 
     ###################################
     # Printing and Plotting a Pattern #
     ###################################
-    def stringify_pattern(self, pattern: PatternClass) -> str:
+    def stringify_pattern(self, pattern: Pattern) -> str:
         """Return a short string representation of the `pattern`"""
         return self._stringify_value(pattern.value)
 
@@ -212,14 +212,14 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """Return a string representation of the `value`"""
         return str(value)
 
-    def repr_pattern(self, pattern: PatternClass) -> str:
+    def repr_pattern(self, pattern: Pattern) -> str:
         """Return a detailed string representation of the `pattern`"""
         return f"{repr(self)}({self._repr_value(pattern.value)})"
 
     def _repr_value(self, value: TValue) -> str:
         return repr(value)
 
-    def format_pattern(self, pattern: PatternClass, spec: str) -> str:
+    def format_pattern(self, pattern: Pattern, spec: str) -> str:
         """Turn the pattern into a string in an f-string-like manner"""
         return self._format_value(pattern.value, spec)
 
@@ -227,7 +227,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         return f"{value:{spec}}"
 
     @pattern_method
-    def plot(self, pattern: PatternClass, ax: plt.Axes = None, subpattern: PatternClass = None, superpattern: PatternClass = None, **kwargs) -> None:
+    def plot(self, pattern: Pattern, ax: plt.Axes = None, subpattern: Pattern = None, superpattern: Pattern = None, **kwargs) -> None:
         """Visualise the pattern via Matplotlib.pyplot
 
         Depending on the specifics of the visualisation,
@@ -248,7 +248,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
     def _build_pattern_class(self):
         """Dynamically construct a Python class for a pattern of the Pattern Language"""
-        pattern_class = type("PatternClass", (Pattern,), {})
+        pattern_class = type("Pattern", (Pattern,), {})
         pattern_class._language_reference = self
         pattern_class._language_hash = hash(self)
 
@@ -267,7 +267,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
         self._pattern_class = pattern_class
 
-    def create_pattern(self, value: TProtoValue | str) -> PatternClass:
+    def create_pattern(self, value: TProtoValue | str) -> Pattern:
         """Create a new Pattern object based on the given `value`"""
         if isinstance(value, Pattern):
             value = value.value
@@ -276,7 +276,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         value = self.preprocess_value(value)
         return self.PatternClass(value)
 
-    def __call__(self, value: TProtoValue | str) -> PatternClass:
+    def __call__(self, value: TProtoValue | str) -> Pattern:
         """A shorthand for PatternLanguage.create_pattern(value)"""
         return self.create_pattern(value)
 
@@ -284,17 +284,17 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
     # Operations on a single Pattern #
     ##################################
     @pattern_property
-    def length(self, pattern: PatternClass) -> int:
+    def length(self, pattern: Pattern) -> int:
         """Compute the length of `pattern` i.e. the minimal number of atomic patterns required to generate this pattern"""
         return len(self.atomise(pattern, atoms_configuration='min'))
 
     @pattern_method
-    def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> set[PatternClass]:
+    def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Pattern]:
         """Split the `pattern` into atomic patterns, i.e. the set of unsplittable patterns whose join is the `pattern`.
 
         Parameters
         ----------
-        pattern : PatternClass
+        pattern : Pattern
             The pattern to split.
         atoms_configuration: Literal['min', 'max']
             If 'max' then returns _all_ atomic (so "unsplittable") patterns whose join equals to the original pattern.
@@ -302,7 +302,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
         Returns
         -------
-        atomic_patterns: set[PatternClass]
+        atomic_patterns: set[Pattern]
             The set of atomic patterns, i.e. the set of unsplittable patterns whose join equals to the pattern.
 
 
@@ -320,12 +320,12 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         raise NotImplementedError
 
     @pattern_property
-    def atomic_patterns(self, pattern: PatternClass) -> set[PatternClass]:
+    def atomic_patterns(self, pattern: Pattern) -> set[Pattern]:
         """Return the set of all less precise patterns that cannot be obtained by join of other patterns.
 
         Returns
         -------
-        atomic_patterns: set[PatternClass]
+        atomic_patterns: set[Pattern]
             A set of atomic patterns.
 
         Raises
@@ -335,6 +335,6 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         return self.atomise(pattern, atoms_configuration='max')
 
-    def hash_pattern(self, pattern: PatternClass) -> int:
+    def hash_pattern(self, pattern: Pattern) -> int:
         """Compute the hash value of the `pattern`"""
         return hash(pattern.value)
