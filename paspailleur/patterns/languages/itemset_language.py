@@ -62,7 +62,7 @@ class ItemSetLanguage(PatternLanguage):
     ######################################
     def fit(self, X: dict[str, TProtoValue]):
         """Set Language parameters according to the data `X`"""
-        self.item_universe = reduce(frozenset.union, [self(x).value for x in X.values()], set())
+        self.item_universe = reduce(frozenset.union, [self(x).value for x in X.values()], frozenset())
 
 
     #########################
@@ -177,6 +177,8 @@ class ItemSetLanguage(PatternLanguage):
         Depending on the specifics of the visualisation,
         the `pattern` can be contextualised by its `subpattern` and/or its `superpattern`.
         """
+        if pattern is None: return
+
         ax = plt.gca() if ax is None else ax
         superpattern = self(superpattern) if superpattern is not None else pattern
 

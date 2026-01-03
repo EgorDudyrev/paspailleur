@@ -58,7 +58,7 @@ class CategorySetLanguage(PatternLanguage):
     ######################################
     def fit(self, X: dict[str, TProtoValue]):
         """Set Language parameters according to the data `X`"""
-        self.category_universe = reduce(frozenset.union, [self(x).value for x in X.values()], set())
+        self.category_universe = reduce(frozenset.union, [self(x).value for x in X.values()], frozenset())
 
 
     #########################
@@ -162,6 +162,8 @@ class CategorySetLanguage(PatternLanguage):
             **kwargs
     ) -> None:
         """Visualise the pattern via matplotlib.pyplot"""
+        if pattern is None: return
+
         ax = plt.gca() if ax is None else ax
         subpattern = self(subpattern) if subpattern is not None else self
 
