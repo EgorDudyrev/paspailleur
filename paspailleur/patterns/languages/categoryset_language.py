@@ -8,8 +8,7 @@ from paspailleur.patterns.languages.string_parsers import parse_string_of_consta
 from paspailleur.patterns.pattern import Pattern
 from paspailleur.patterns.languages.pattern_language import PatternLanguage, ImpossiblePatternError, pattern_property, \
     pattern_method
-from paspailleur.patterns.pattern import Pattern
-from . import plotters
+from paspailleur.patterns.languages import plotters
 
 
 class CategorySetLanguage(PatternLanguage):
