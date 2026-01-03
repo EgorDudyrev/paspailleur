@@ -1,7 +1,7 @@
 import pytest
 
 from paspailleur.patterns.languages.categoryset_language import CategorySetLanguage
-from paspailleur.patterns.languages.pattern_language import NotBoundedError
+from paspailleur.patterns.languages.decorators import NotBoundedError
 
 
 def test_init():
