@@ -26,7 +26,20 @@ class CategorySetLanguage(PatternLanguage):
     ######################################
     def __init__(self, *, category_universe: TProtoValue = None, name: str = 'CategorySetLanguage'):
         super().__init__(name=name)
-        self.category_universe: Optional = frozenset(category_universe) if category_universe is not None else None
+        self.category_universe = category_universe
+
+    @property
+    def category_universe(self) -> TValue:
+        return self._category_universe
+
+    @category_universe.setter
+    def category_universe(self, value: Optional[TProtoValue]):
+        self._category_universe = None
+        if value is None:
+            return
+        if isinstance(value, str):
+            value = self.parse_string_description(value)
+        self._category_universe = frozenset(self.preprocess_value(value))
 
     @property
     @require_bounds

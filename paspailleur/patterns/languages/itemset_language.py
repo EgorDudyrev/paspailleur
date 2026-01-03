@@ -29,7 +29,21 @@ class ItemSetLanguage(PatternLanguage):
     ######################################
     def __init__(self, *, item_universe: TProtoValue = None, name: str = 'ItemSetLanguage'):
         super().__init__(name=name)
-        self.item_universe: Optional = frozenset(item_universe) if item_universe is not None else None
+        self.item_universe = item_universe
+
+    @property
+    def item_universe(self) -> TValue:
+        return self._item_universe
+
+    @item_universe.setter
+    def item_universe(self, value: Optional[TProtoValue]):
+        self._item_universe = None
+        if value is None:
+            return
+
+        if isinstance(value, str):
+            value = self.parse_string_description(value)
+        self._item_universe = frozenset(self.preprocess_value(value))
 
     @property
     def min_pattern(self) -> Pattern:
