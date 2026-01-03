@@ -1,6 +1,7 @@
 """Helper module to visualise pattern values"""
 import math
 from collections.abc import Iterable, Collection
+from typing import Literal
 
 from matplotlib import pyplot as plt
 
@@ -43,3 +44,68 @@ def plot_rectangles(
                              hatch=hatches[i], fill=fills[i])
         ax.add_patch(rect)
         ax.text(x + 0.5, y + 0.5, v, ha='center', va='center')
+
+
+def plot_interval_bar(
+        lower_bound: float, is_lower_bound_closed: bool,
+        upper_bound: float, is_upper_bound_closed: bool,
+        pattern_text: str,
+        ax: plt.Axes = None, face_color='lightblue',
+        xlim: tuple[float, float] = None,
+        text_loc: Literal['auto', 'left', 'right', 'center', None]='auto',
+        edge_linewidth=2, edge_linestyles: tuple[str, str] = ('--', '-'),
+) -> None:
+    """Visualise the pattern via matplotlib.pyplot"""
+    def calc_xlim(lb: float, ub: float, xlim: tuple[float, float]) -> tuple[float, float]:
+        """Calculate xlim bounds when plotting the pattern"""
+        if xlim is None:
+            xlim = lb * 0.9, ub * 1.1
+
+        if xlim == (-math.inf, math.inf):
+            xlim = 0, 5
+        elif xlim[0] == -math.inf:  # and xlim[1] < inf
+            xlim = xlim[1] * 0.8, xlim[1]
+        elif xlim[1] == math.inf:
+            xlim = xlim[0], xlim[0] * 1.2
+        return xlim
+
+    ax = plt.gca() if ax is None else ax
+
+    xlim = calc_xlim(lower_bound, upper_bound, xlim)
+
+    lb = max(lower_bound, xlim[0])
+    ub = min(upper_bound, xlim[1])
+    rect = plt.Rectangle((lb, 0), ub - lb, 1, color=face_color)
+    ax.add_patch(rect)
+    if lower_bound > -math.inf:
+        ax.axvline(
+            lower_bound,
+            linestyle=edge_linestyles[is_lower_bound_closed],
+            linewidth=edge_linewidth,
+            color='k'
+        )
+    if upper_bound < math.inf:
+        ax.axvline(
+            upper_bound,
+            linestyle=edge_linestyles[is_upper_bound_closed],
+            linewidth=edge_linewidth,
+            color='k'
+        )
+
+    ax.set_xlim(*xlim)
+    ax.set_ylim(0, 1)
+    ax.set_yticks([])
+    for spine in ['left', 'right', 'top']:
+        ax.spines[spine].set_visible(False)
+
+    if text_loc == 'auto':
+        left_width = lb - xlim[0]
+        inner_width = ub - lb
+        right_width = xlim[1] - ub
+        max_width = max(left_width, inner_width, right_width)
+        text_loc = 'right' if right_width == max_width else 'left' if left_width == max_width else 'center'
+
+    if text_loc is not None:
+        x, ha = {'right': (ub*1.01, 'left'), 'left': (lb*0.99, 'right'), 'center': ((lb+ub)/2, 'center')}[text_loc]
+        ax.text(x, 0.5, pattern_text, ha=ha, va='center')
+
