@@ -3,13 +3,19 @@ from typing import Callable
 
 
 def pattern_method(func: Callable) -> Callable:
-    func._is_pattern_method = True
-    return func
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    wrapper._is_pattern_method = True
+    return wrapper
 
 
 def pattern_property(func: Callable) -> Callable:
-    func._is_pattern_property = True
-    return func
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    wrapper._is_pattern_property = True
+    return wrapper
 
 
 class NotBoundedError(ValueError):

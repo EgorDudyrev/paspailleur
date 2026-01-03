@@ -101,10 +101,9 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
         return properties
 
-    @staticmethod
-    def _is_implemented(func: Callable) -> bool:
+    def _is_implemented(self, func: Callable) -> bool:
         try:
-            func(*([None] * func.__code__.co_argcount))
+            func(self, *([None] * func.__code__.co_argcount))
         except NotImplementedError:
             return False
         except:
@@ -258,22 +257,12 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
                 return language_func(self, pattern, *args, **kwargs)
             return pattern_func
 
-        def test_implemented(func: Callable) -> bool:
-            try:
-                func(*([None]*func.__code__.co_argcount))
-            except NotImplementedError:
-                return False
-            except:
-                return True
-
-            return True
-
         for methodname, method in self.pattern_methods.items():
-            if test_implemented(method):
+            if self._is_implemented(method):
                 setattr(pattern_class, methodname, to_pattern_func(method))
 
         for propname, prop in self.pattern_properties.items():
-            if test_implemented(prop):
+            if self._is_implemented(prop):
                 setattr(pattern_class, propname, property(to_pattern_func(prop)))
 
         self._pattern_class = pattern_class
