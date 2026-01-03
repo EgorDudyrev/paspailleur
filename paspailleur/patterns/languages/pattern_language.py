@@ -86,7 +86,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         methods = {}
         for methodname in dir(self.__class__):
             method = getattr(self.__class__, methodname)
-            if hasattr(method, "_is_pattern_method"):
+            if hasattr(method, "_is_pattern_method") and self._is_implemented(method):
                 methods[methodname] = method
 
         return methods
@@ -106,10 +106,21 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         properties = {}
         for methodname in dir(self.__class__):
             method = getattr(self.__class__, methodname)
-            if hasattr(method, "_is_pattern_property"):
+            if hasattr(method, "_is_pattern_property") and self._is_implemented(method):
                 properties[methodname] = method
 
         return properties
+
+    @staticmethod
+    def _is_implemented(func: Callable) -> bool:
+        try:
+            func(*([None] * func.__code__.co_argcount))
+        except NotImplementedError:
+            return False
+        except:
+            return True
+
+        return True
 
     ######################################
     # Operations with a Pattern Language #
@@ -133,6 +144,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """Extract values from the given patterns"""
         return (p.value for p in patterns)
 
+    @pattern_method
     def meet(self, *patterns: PatternClass) -> PatternClass:
         """Find the maximal common subpattern of `patterns`
 
@@ -142,6 +154,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
+    @pattern_method
     def join(self, *patterns: PatternClass) -> PatternClass:
         """Find the minimal common superpattern of `patterns`
 
@@ -151,6 +164,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
+    @pattern_method
     def subtract(self, base: PatternClass, *subtrahends: PatternClass) -> PatternClass:
         """Minimise `base` pattern by removing `subtrahends` from it (if possible)
 
@@ -161,6 +175,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
+    @pattern_method
     def issubpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than or equal to the `other` one.
 
@@ -168,26 +183,29 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
+    @pattern_method
     def issubpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is smaller (i.e. less precise, less restrictive) than the `other` one.
 
         The operation is irreflexive, that is `issubpattern_proper(pattern, pattern)` should always give `False`.
         """
-        raise NotImplementedError
+        return self.issubpattern(pattern, other) and not self.isequal(pattern, other)
 
+    @pattern_method
     def issuperpattern(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than or equal to the `other` one.
 
         The operation is reflexive, that is `issuperpattern(pattern, other)` should always give `True`.
         """
-        raise NotImplementedError
+        return self.issubpattern(other, pattern)
 
+    @pattern_method
     def issuperpattern_proper(self, pattern: PatternClass, other: PatternClass) -> bool:
         """Test if `pattern` is greater (i.e. more precise, more restrictive) than to the `other` one.
 
         The operation is irreflexive, that is `issuperpattern_proper(pattern, other)` should always give `False`.
         """
-        raise NotImplementedError
+        return self.issuperpattern(other, pattern) and not self.isequal(other, pattern)
 
     @pattern_method
     def isequal(self, pattern: PatternClass, other: PatternClass) -> bool:
@@ -219,6 +237,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
     def _format_value(self, value: TValue, spec: str) -> str:
         return f"{value:{spec}}"
 
+    @pattern_method
     def plot(self, pattern: PatternClass, ax: plt.Axes = None, subpattern: PatternClass = None, superpattern: PatternClass = None, **kwargs) -> None:
         """Visualise the pattern via Matplotlib.pyplot
 
@@ -249,11 +268,23 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
                 return language_func(self, pattern, *args, **kwargs)
             return pattern_func
 
+        def test_implemented(func: Callable) -> bool:
+            try:
+                func(*([None]*func.__code__.co_argcount))
+            except NotImplementedError:
+                return False
+            except:
+                return True
+
+            return True
+
         for methodname, method in self.pattern_methods.items():
-            setattr(pattern_class, methodname, to_pattern_func(method))
+            if test_implemented(method):
+                setattr(pattern_class, methodname, to_pattern_func(method))
 
         for propname, prop in self.pattern_properties.items():
-            setattr(pattern_class, propname, property(to_pattern_func(prop)))
+            if test_implemented(prop):
+                setattr(pattern_class, propname, property(to_pattern_func(prop)))
 
         self._pattern_class = pattern_class
 
@@ -278,7 +309,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """Compute the length of `pattern` i.e. the minimal number of atomic patterns required to generate this pattern"""
         return len(self.atomise(pattern, atoms_configuration='min'))
 
-
+    @pattern_method
     def atomise(self, pattern: PatternClass, atoms_configuration: Literal['min', 'max'] = 'min') -> set[PatternClass]:
         """Split the `pattern` into atomic patterns, i.e. the set of unsplittable patterns whose join is the `pattern`.
 
