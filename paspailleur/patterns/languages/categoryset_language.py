@@ -7,7 +7,7 @@ from matplotlib import pyplot as plt
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
 from paspailleur.patterns.pattern import Pattern
 from paspailleur.patterns.languages.pattern_language import PatternLanguage, ImpossiblePatternError, pattern_property, \
-    pattern_method
+    pattern_method, require_bounds, identity_when_unbounded
 from paspailleur.patterns.languages import plotters
 
 
@@ -28,6 +28,7 @@ class CategorySetLanguage(PatternLanguage):
         self.category_universe: Optional = frozenset(category_universe) if category_universe is not None else None
 
     @property
+    @require_bounds
     def min_pattern(self) -> Optional[Pattern]:
         """Return the least precise CategorySet pattern that covers all the `category_universe`"""
         return self(self.category_universe) if self.category_universe else None
@@ -67,21 +68,19 @@ class CategorySetLanguage(PatternLanguage):
     # Operations on a single Pattern #
     ##################################
     @pattern_property
-    def length(self, pattern: Pattern) -> Optional[int]:
+    @require_bounds
+    def length(self, pattern: Pattern) -> int:
         """How many categories to remove from category_universe to get to this pattern"""
-        if self.category_universe is None:
-            return None
         return len(self.category_universe) - len(pattern.value)
 
     @pattern_method
+    @require_bounds
     def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> Optional[set[Pattern]]:
         """Split CategorySet pattern into its subpatterns that contain all-but-one categories from category_universe
 
         A way to think about this is that, if `pattern` "negates" _n_ categories (so, _n_ = len(pattern.value)-len(category_universe)),
         then all atomic patterns negate just one category from category_universe while covering all categories from `pattern`.
         """
-        if self.category_universe is None:
-            return None
         return {self(self.category_universe - {v}) for v in self.category_universe - pattern.value}
 
     ###################################
@@ -122,9 +121,8 @@ class CategorySetLanguage(PatternLanguage):
         return pattern.value < other.value
 
     @pattern_method
+    @identity_when_unbounded
     def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
-        if self.category_universe is None:
-            return pattern
         subtrahend_atoms = reduce(frozenset.union, (self.atomise(p, 'max') for p in others))
         diff = self.atomise(pattern, 'max') - subtrahend_atoms
         return self.join(*diff)

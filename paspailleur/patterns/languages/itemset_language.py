@@ -4,7 +4,8 @@ from typing import Optional, Literal
 from matplotlib import pyplot as plt
 
 from paspailleur.patterns.pattern import Pattern
-from paspailleur.patterns.languages.pattern_language import PatternLanguage, pattern_method, pattern_property, ImpossiblePatternError
+from paspailleur.patterns.languages.pattern_language import PatternLanguage, pattern_method, pattern_property, \
+    ImpossiblePatternError, require_bounds
 from collections.abc import Iterable, Hashable
 
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
@@ -36,7 +37,8 @@ class ItemSetLanguage(PatternLanguage):
         return self(set())
 
     @property
-    def max_pattern(self) -> Optional[Pattern]:
+    @require_bounds
+    def max_pattern(self) -> Pattern:
         """Return the largest possible ItemSet pattern, which is the `item_universe`"""
         return self(self.item_universe)
 

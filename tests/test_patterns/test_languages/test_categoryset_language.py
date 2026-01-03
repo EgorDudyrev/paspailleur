@@ -1,6 +1,7 @@
 import pytest
 
 from paspailleur.patterns.languages.categoryset_language import CategorySetLanguage
+from paspailleur.patterns.languages.pattern_language import NotBoundedError
 
 
 def test_init():
@@ -56,7 +57,8 @@ def test_join():
 def test_atomise():
     PL = CategorySetLanguage()
     a = PL([1, 2])
-    assert PL.atomise(a) is None
+    with pytest.raises(NotBoundedError):
+        PL.atomise(a)
 
     PL.category_universe = frozenset(range(1, 5))
     atoms = {PL([1, 2, 3]), PL([1, 2, 4])}
@@ -68,7 +70,8 @@ def test_atomise():
 def test_length():
     PL = CategorySetLanguage()
     a = PL([1, 2, 3])
-    assert PL.length(a) is None
+    with pytest.raises(NotBoundedError):
+        PL.length(a)
 
     PL.category_universe = frozenset(range(1, 5))
     assert PL.length(a) == 1  # len(range(1,5))-len(a.value)
