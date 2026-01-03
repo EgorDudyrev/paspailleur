@@ -2,7 +2,10 @@ import ast
 from collections.abc import Iterator
 from typing import TypeVar, Literal, Optional, Callable
 
+from frozendict import frozendict
 from matplotlib import pyplot as plt
+from sklearn.base import BaseEstimator, TransformerMixin
+
 from paspailleur.patterns.pattern import Pattern, TValue
 
 
@@ -20,7 +23,8 @@ def pattern_property(func: Callable) -> Callable:
     return func
 
 
-class PatternLanguage:
+
+class PatternLanguage(TransformerMixin, BaseEstimator):
     """
     Pattern Language class covers all the operations w.r.t. a specific pattern type.
     If a "pattern" is a variable, then "PatternLanguage" is its class/its type.
@@ -30,9 +34,13 @@ class PatternLanguage:
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, name: str = "PatternLanguage"):
+    def __init__(self, *, name: str = "PatternLanguage"):
         self._pattern_class = None
         self.name = name
+
+    @property
+    def bounded(self) -> bool:
+        return all(v is not None for v in self.get_params().values())
 
     @property
     def PatternClass(self) -> type[Pattern]:
@@ -42,7 +50,7 @@ class PatternLanguage:
 
     def __hash__(self) -> int:
         """Hash value of the Pattern Language defined by its parameters"""
-        return hash((self.name,))
+        return hash(frozendict(self.get_params()))
 
     @property
     def min_pattern(self) -> Optional[PatternClass]:
@@ -59,12 +67,6 @@ class PatternLanguage:
         If the maximal pattern cannot be identified, return None.
         """
         raise NotImplementedError
-
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}('{self.name}')"
-
-    def __str__(self) -> str:
-        return f"PatternLanguage '{self.name}'"
 
     @property
     def pattern_methods(self) -> dict[str, Callable]:
@@ -108,6 +110,21 @@ class PatternLanguage:
                 properties[methodname] = method
 
         return properties
+
+    ######################################
+    # Operations with a Pattern Language #
+    ######################################
+    def fit(self, X: dict[str, TProtoValue]):
+        """Set Language parameters according to the data `X`"""
+        raise NotImplementedError
+
+    def transform(self, X: dict[str, TProtoValue]) -> dict[str, Pattern]:
+        """Transform the input data into Patterns. Serves for scikit-learn Transformer compatibility"""
+        return {k: self(v) for k, v in X.items()}
+
+    def __sklearn_is_fitted__(self) -> bool:
+        """Alias of `bounded` property for the sake of scikit-learn BaseEstimator compatibility"""
+        return self.bounded
 
     ###################################
     # Operations on multiple Patterns #

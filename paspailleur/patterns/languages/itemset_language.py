@@ -25,16 +25,9 @@ class ItemSetLanguage(PatternLanguage):
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, universe: TProtoValue = None, name: str = 'ItemSetLanguage'):
-        super().__init__(name)
-        self.item_universe: Optional = frozenset(universe) if universe is not None else None
-
-    @property
-    def PatternClass(self):  # redefine PatternClass property for the sake of TypeHints
-        return super().PatternClass
-
-    def __hash__(self):
-        return hash((self.name, self.item_universe))
+    def __init__(self, *, item_universe: TProtoValue = None, name: str = 'ItemSetLanguage'):
+        super().__init__(name=name)
+        self.item_universe: Optional = frozenset(item_universe) if item_universe is not None else None
 
     @property
     def min_pattern(self) -> PatternClass:
@@ -45,6 +38,14 @@ class ItemSetLanguage(PatternLanguage):
     def max_pattern(self) -> Optional[PatternClass]:
         """Return the largest possible ItemSet pattern, which is the `item_universe`"""
         return self(self.item_universe)
+
+
+    ######################################
+    # Operations with a Pattern Language #
+    ######################################
+    def fit(self, X: dict[str, TProtoValue]):
+        """Set Language parameters according to the data `X`"""
+        self.item_universe = reduce(frozenset.union, [self(x).value for x in X.values()], set())
 
 
     #########################

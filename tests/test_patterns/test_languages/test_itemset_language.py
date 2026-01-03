@@ -6,7 +6,7 @@ def test_init():
     assert PL.name == 'ItemSetLanguage'
     assert PL.item_universe is None
 
-    PL = ItemSetLanguage(universe=['x', 'y', 'z'])
+    PL = ItemSetLanguage(item_universe=['x', 'y', 'z'])
     assert PL.item_universe == frozenset(['x', 'y', 'z'])
     assert PL.min_pattern.value == frozenset()
     assert PL.max_pattern.value == frozenset(['x', 'y', 'z'])

@@ -23,17 +23,15 @@ class CategorySetLanguage(PatternLanguage):
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, category_universe: TProtoValue = None, name: str = 'CategorySetLanguage'):
-        super().__init__(name)
+    def __init__(self, *, category_universe: TProtoValue = None, name: str = 'CategorySetLanguage'):
+        super().__init__(name=name)
         self.category_universe: Optional = frozenset(category_universe) if category_universe is not None else None
 
     @property
     def PatternClass(self) -> type[Pattern]:  # redefine PatternClass property for the sake of TypeHints
         return super().PatternClass
 
-    def __hash__(self):
-        return hash((self.name, self.category_universe))
-    
+
     @property
     def min_pattern(self) -> Optional[PatternClass]:
         """Return the least precise CategorySet pattern that covers all the `category_universe`"""
@@ -43,6 +41,15 @@ class CategorySetLanguage(PatternLanguage):
     def max_pattern(self) -> PatternClass:
         """Return the most precise CategorySet pattern that covers no categories at all"""
         return self(set())
+
+
+    ######################################
+    # Operations with a Pattern Language #
+    ######################################
+    def fit(self, X: dict[str, TProtoValue]):
+        """Set Language parameters according to the data `X`"""
+        self.category_universe = reduce(frozenset.union, [self(x).value for x in X.values()], set())
+
 
     #########################
     # Creation of a Pattern #
