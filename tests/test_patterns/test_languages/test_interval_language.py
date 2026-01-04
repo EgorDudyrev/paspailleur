@@ -91,12 +91,14 @@ def test_meet():
     meet = PL('[1, 10]')
     assert a & b == meet
 
-    assert a & PL.max_pattern == a
+    meet_fact = a & PL.max_pattern
+    assert meet_fact == a
 
 
 def test_join():
     PL = IntervalLanguage()
-    assert PL.min_pattern | PL.max_pattern == PL.max_pattern
+    join_fact = PL.min_pattern | PL.max_pattern
+    assert join_fact == PL.max_pattern
 
     a = PL('[1, 10]')
     b = PL('[1, 20]')

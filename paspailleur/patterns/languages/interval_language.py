@@ -233,6 +233,7 @@ class IntervalLanguage(PatternLanguage):
 
             if val_ub > ub:
                 ub = val_ub
+                ub_closed = val_ub_closed
             elif val_ub == ub:
                 ub_closed = ub_closed or val_ub_closed
 
@@ -258,13 +259,14 @@ class IntervalLanguage(PatternLanguage):
             elif val_lb == lb:
                 lb_closed = lb_closed and val_lb_closed
 
-            if val_lb < ub:
+            if val_ub < ub:
                 ub = val_ub
                 ub_closed = val_ub_closed
-            elif val_lb == ub:
+            elif val_ub == ub:
                 ub_closed = ub_closed and val_ub_closed
 
             if self._is_contradictory_value(((lb, lb_closed), (ub, ub_closed))):
+                (lb, lb_closed), (ub, ub_closed) = self._controversy_placeholder
                 break
 
         return self(((lb, lb_closed), (ub, ub_closed)))
