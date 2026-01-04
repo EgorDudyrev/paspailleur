@@ -142,7 +142,7 @@ def test_difference():
     assert a - b == diff
 
     assert a - a == PL.min_pattern
-    # assert b - a == b  # TODO: To Fix
+    assert b - a == b
 
     c = PL('[1.2, 1.3]')
     assert c - a == c

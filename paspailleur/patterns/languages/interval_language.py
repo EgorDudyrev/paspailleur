@@ -278,16 +278,23 @@ class IntervalLanguage(PatternLanguage):
     @pattern_method
     def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
         """Remove the common bounds between `pattern` and `others`"""
-        (lb, lb_closed), (ub, ub_closed) = pattern.value
+        diff = pattern
+        min_value = self.min_pattern.value
 
-        for (other_lb, other_lb_closed), (other_ub, other_ub_closed) in self.values(*others):
-            if lb == other_lb and lb_closed == other_lb_closed:
-                lb, lb_closed = -math.inf, True
+        for other in others:
+            if self.isequal(diff, other):
+                diff = self(min_value)
+                break
 
-            if ub == other_ub and ub_closed == other_ub_closed:
-                ub, ub_closed = math.inf, True
+            if self.issubpattern_proper(diff, other):
+                continue
 
-        return self(((lb, lb_closed), (ub, ub_closed)))
+            if diff.value[0] == other.value[0]:
+                diff = self( (min_value[0], diff.value[1]))
+            if diff.value[1] == other.value[1]:
+                diff = self( (diff.value[0], min_value[1]) )
+
+        return diff
 
     ###################################
     # Printing and Plotting a Pattern #
