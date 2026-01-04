@@ -2,7 +2,7 @@ import math
 import pytest
 
 from paspailleur.patterns.languages.decorators import NotBoundedError
-from paspailleur.patterns.languages.interval_language import IntervalLanguage
+from paspailleur.patterns.languages.interval_language import IntervalLanguage, ClosedIntervalLanguage
 from paspailleur.patterns.pattern import ObsoletePatternError
 
 
@@ -157,3 +157,13 @@ def test_difference():
 
     c = PL('[1.2, 1.3]')
     assert c - a == c
+
+
+
+def test_closed_interval_language():
+    PL = ClosedIntervalLanguage()
+    a = PL('(1, 10)')
+    assert a.value == ((1, True), (10, True))
+
+    with pytest.raises(ValueError):
+        PL.allow_open_bounds = True

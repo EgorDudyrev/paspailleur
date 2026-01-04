@@ -356,3 +356,20 @@ class IntervalLanguage(PatternLanguage):
             ax=ax, face_color=face_color, xlim=xlim, text_loc=text_loc,
             edge_linewidth=edge_linewidth, edge_linestyles=edge_linestyles,
         )
+
+
+class ClosedIntervalLanguage(IntervalLanguage):
+    def __init__(self, bound_universe: Iterable[float] = None, name: str = 'ClosedIntervalLanguage'):
+        super().__init__(bound_universe, name, allow_open_bounds=False)
+
+    @property
+    def allow_open_bounds(self) -> bool:
+        return False
+
+    @allow_open_bounds.setter
+    def allow_open_bounds(self, value):
+        if value is False:
+            return
+
+        raise ValueError('For ClosedIntervalLanguage, `allow_open_bounds` parameter is fixed to be False. '
+                         'Refer to IntervalLanguage if you want to have both open and closed bounds.')
