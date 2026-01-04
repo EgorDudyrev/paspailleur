@@ -10,10 +10,12 @@ def test_init():
     PL = IntervalLanguage()
     assert PL.name == 'IntervalLanguage'
     assert PL.bound_universe is None
+    assert PL.allow_open_bounds
 
-    PL = IntervalLanguage(bound_universe=(10, 20, 30), name='CustomName')
+    PL = IntervalLanguage(bound_universe=(10, 20, 30), name='CustomName', allow_open_bounds=False)
     assert PL.bound_universe == (10, 20, 30)
     assert PL.name == 'CustomName'
+    assert not PL.allow_open_bounds
 
 
 def test_bound_universe():
@@ -65,12 +67,15 @@ def test_create_pattern():
     assert PL.upper_bound(a) == math.inf
 
     a = PL((10, 20))
-    assert PL.values(a) == ((10, True), (20, True))
+    assert a.value == ((10, True), (20, True))
 
     PL.bound_universe = (10, 20, 30)
     a = PL(15)
-    assert a.value == ((10, True), (20, True))
+    assert a.value == ((10, False), (20, False))
 
+    PL.allow_open_bounds = False
+    a = PL(15)
+    assert a.value == ((10, True), (20, True))
 
 
 def test_meet():
@@ -117,6 +122,11 @@ def test_atomise():
     PL.bound_universe = (0, 1, 10, 20)
     atoms_max = {PL('>=0'), PL('>0'), PL('>=1'), PL('<10'), PL('<=10'), PL('<20'), PL('<=20')}
     assert PL.atomise(a, 'min') == atoms_min
+    assert PL.atomise(a, 'max') == atoms_max
+
+    PL.allow_open_bounds = False
+    a = PL('[1, 10]')
+    atoms_max = {PL('>=0'), PL('>=1'), PL('<=10'), PL('<=20')}
     assert PL.atomise(a, 'max') == atoms_max
 
 

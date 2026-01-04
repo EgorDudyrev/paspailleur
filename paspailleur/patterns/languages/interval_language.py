@@ -25,9 +25,10 @@ class IntervalLanguage(PatternLanguage):
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, bound_universe: Iterable[float] = None, name: str = 'IntervalLanguage'):
+    def __init__(self, bound_universe: Iterable[float] = None, name: str = 'IntervalLanguage', allow_open_bounds: bool = True):
         super().__init__(name=name)
         self.bound_universe = bound_universe
+        self.allow_open_bounds = allow_open_bounds
 
     @property
     def bound_universe(self) -> Optional[tuple[float, ...]]:
@@ -101,8 +102,18 @@ class IntervalLanguage(PatternLanguage):
                     f'{self} (i.e. {self.bound_universe[1]}).'
                 )
 
-            lb = max(b for b in self.bound_universe if b <= lb) if lb > -math.inf else lb
-            rb = min(b for b in self.bound_universe if rb <= b) if rb < math.inf else rb
+            lb_bounded = max(b for b in self.bound_universe if b <= lb) if lb > -math.inf else lb
+            rb_bounded = min(b for b in self.bound_universe if rb <= b) if rb < math.inf else rb
+
+            if lb_bounded < lb:
+                closed_lb = False
+                lb = lb_bounded
+            if rb < rb_bounded:
+                closed_rb = False
+                rb = rb_bounded
+
+        if not self.allow_open_bounds:
+            closed_lb, closed_rb = True, True
 
         return (float(lb), bool(closed_lb)), (float(rb), bool(closed_rb))
 
@@ -177,9 +188,11 @@ class IntervalLanguage(PatternLanguage):
         # Given that atoms_configuration == 'max
         if self.bound_universe is None: raise NotBoundedError(self, 'atomise')
 
+        bound_types_to_generate = [False, True] if self.allow_open_bounds else [True]
+
         atoms = []
         for bound in self.bound_universe:
-            for is_bound_closed in [False, True]:
+            for is_bound_closed in bound_types_to_generate:
                 if ub <= bound:
                     atoms.append( ((-math.inf, True), (bound, is_bound_closed)) )
                 if bound <= lb:
