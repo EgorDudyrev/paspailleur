@@ -39,7 +39,7 @@ class IntervalLanguage(PatternLanguage):
         if value is None:
             return
 
-        self._bound_universe = tuple(sorted(map(float, value)))
+        self._bound_universe = tuple(sorted(set(map(float, value))))
 
     @property
     def min_pattern(self) -> Pattern:
@@ -56,6 +56,7 @@ class IntervalLanguage(PatternLanguage):
     ######################################
     def fit(self, X: dict[str, TProtoValue]):
         """Extract bounds from the data"""
+        self.bound_universe = None  # this influences self(x) function called later on
         bounds = []
         for x in X.values():
             pattern = self(x)
