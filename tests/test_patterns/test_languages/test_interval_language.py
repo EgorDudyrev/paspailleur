@@ -3,6 +3,7 @@ import pytest
 
 from paspailleur.patterns.languages.decorators import NotBoundedError
 from paspailleur.patterns.languages.interval_language import IntervalLanguage
+from paspailleur.patterns.pattern import ObsoletePatternError
 
 
 def test_init():
@@ -27,8 +28,8 @@ def test_bound_universe():
 
     a = PL((10, 20))
     PL.bound_universe = (0, 100)
-    #with pytest.raises(ObsoletePatternError):  # TODO: To Fix
-    #    a & a
+    with pytest.raises(ObsoletePatternError):
+        a & a
 
 
 
