@@ -1,7 +1,7 @@
 import re
 from collections.abc import Collection
 from functools import reduce
-from typing import Iterable, TypeVar, Literal
+from typing import Iterable, TypeVar, Literal, Union
 
 from matplotlib import pyplot as plt
 
@@ -21,7 +21,7 @@ class NgramSetLanguage(PatternLanguage):
     If an object is described by a single ngram `x`, we say that it is described by a singleton set `{x}`.
     """
     TValue = frozenset[tuple[str, ...]]
-    TProtoValue = str | Iterable[str]
+    TProtoValue = Union[str, Iterable[str]]
 
     ######################################
     # Properties of the Pattern Language #
@@ -51,7 +51,7 @@ class NgramSetLanguage(PatternLanguage):
         self._words_universe = frozenset(value)
 
     @property
-    def maximal_ngrams(self) -> frozenset[str]:
+    def maximal_ngrams(self) -> frozenset[tuple[str, ...]]:
         return self._maximal_ngrams
 
     @maximal_ngrams.setter

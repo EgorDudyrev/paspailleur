@@ -4,14 +4,7 @@ from collections.abc import Hashable
 from paspailleur.patterns.pattern_errors import ObsoletePatternError, ImpossiblePatternError
 
 TValue = TypeVar("TValue")  # type of pattern.value
-
-
-class ObsoletePatternError(Exception):
-    def __init__(self, pattern_description: str):
-        message = (f"Pattern {pattern_description} is obsolete:" +
-                    "the parameters of pattern's language were updated and no longer support the given pattern."
-                   "Please re-initialise the pattern using the updated pattern language")
-        super().__init__(message)
+TPattern = TypeVar("TPattern")#, bound="Pattern")
 
 
 class Pattern(Hashable):
@@ -75,12 +68,12 @@ class Pattern(Hashable):
             raise ObsoletePatternError(self.Language.stringify_pattern(self))
         return is_uptodate
 
-    def __and__(self, other: Self) -> Self:
+    def __and__(self, other: TPattern) -> TPattern:
         """A shorthand for self.meet(other)... which is a shorthand for self.language.meet(self, other)"""
         for p in [self, other]: p.test_uptodate()
         return self.Language.meet(self, other)
 
-    def __or__(self, other: Self) -> Self:
+    def __or__(self, other: TPattern) -> TPattern:
         """A shorthand for self.join(other) which is a shorthand for self.language.join(self, other)"""
         for p in [self, other]: p.test_uptodate()
         return self.Language.join(self, other)
@@ -95,17 +88,17 @@ class Pattern(Hashable):
         self.test_uptodate()
         return self.Language.length(self)
 
-    def __eq__(self, other: Self) -> bool:
+    def __eq__(self, other: TPattern) -> bool:
         """A shorthand for self.language.isequal(self, other)"""
         for p in [self, other]: p.test_uptodate()
         return self.Language.isequal(self, other)
 
-    def __le__(self, other: Self) -> bool:
+    def __le__(self, other: TPattern) -> bool:
         """A shorthand for self.language.issubpattern(self, other)"""
         for p in [self, other]: p.test_uptodate()
         return self.Language.issubpattern(self, other)
 
-    def __lt__(self, other: Self) -> bool:
+    def __lt__(self, other: TPattern) -> bool:
         """A shorthand for self.language.issubpattern_proper(self, other)"""
         for p in [self, other]: p.test_uptodate()
         return self.Language.issubpattern_proper(self, other)

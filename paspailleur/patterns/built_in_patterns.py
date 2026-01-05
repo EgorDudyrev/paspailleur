@@ -1,6 +1,6 @@
 import math
 from copy import deepcopy
-from typing import Self, Collection, Optional, Type, Literal
+from typing import Collection, Optional, Type, Literal, TypeVar
 
 import numpy as np
 from frozendict import frozendict
@@ -13,6 +13,7 @@ from paspailleur.patterns.languages.interval_language import IntervalLanguage, C
 from paspailleur.patterns.languages.itemset_language import ItemSetLanguage
 from paspailleur.patterns.pattern import Pattern
 
+Self = TypeVar('Self')
 
 ItemSetPattern = ItemSetLanguage().PatternClass
 CategorySetPattern = CategorySetLanguage().PatternClass

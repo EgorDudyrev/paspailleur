@@ -135,7 +135,7 @@ class PatternStructure(BaseEstimator):
         return {obj_name: self.Language.join(*patterns) for obj_name, patterns in zip(self._object_names, irreducibles_by_object)}
 
     @require_fit
-    def object_description(self, object_: int | str) -> Pattern:
+    def object_description(self, object_: Union[int,str]) -> Pattern:
         object_ = self._object_names.index(object_) if not isinstance(object_, int) else object_
         irreducibles = [pattern for pattern, extent in self._object_irreducibles.items() if extent[object_]]
         return self.Language.join(*irreducibles)

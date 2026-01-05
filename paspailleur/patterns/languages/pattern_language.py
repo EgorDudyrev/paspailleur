@@ -263,7 +263,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
         self._pattern_class = pattern_class
 
-    def create_pattern(self, value: TProtoValue | str) -> Pattern:
+    def create_pattern(self, value: TProtoValue) -> Pattern:
         """Create a new Pattern object based on the given `value`"""
         if isinstance(value, Pattern):
             value = value.value
@@ -272,7 +272,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         value = self.preprocess_value(value)
         return self.PatternClass(value, trust_input=True)
 
-    def __call__(self, value: TProtoValue | str) -> Pattern:
+    def __call__(self, value: TProtoValue) -> Pattern:
         """A shorthand for PatternLanguage.create_pattern(value)"""
         return self.create_pattern(value)
 
