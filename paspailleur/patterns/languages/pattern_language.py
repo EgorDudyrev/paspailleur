@@ -10,10 +10,6 @@ from paspailleur.patterns.languages.decorators import pattern_method, pattern_pr
 from paspailleur.patterns.pattern import Pattern, TValue
 
 
-class ImpossiblePatternError(ValueError):
-    pass
-
-
 class PatternLanguage(TransformerMixin, BaseEstimator):
     """
     Pattern Language class covers all the operations w.r.t. a specific pattern type.

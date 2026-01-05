@@ -3,7 +3,7 @@ import pytest
 
 from paspailleur.patterns.languages.decorators import NotBoundedError
 from paspailleur.patterns.languages.interval_language import IntervalLanguage, ClosedIntervalLanguage
-from paspailleur.patterns.pattern import ObsoletePatternError
+from paspailleur.patterns.pattern_errors import ObsoletePatternError
 
 
 def test_init():

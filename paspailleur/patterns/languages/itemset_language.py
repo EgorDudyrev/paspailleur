@@ -4,7 +4,8 @@ from typing import Optional, Literal
 from matplotlib import pyplot as plt
 
 from paspailleur.patterns.pattern import Pattern
-from paspailleur.patterns.languages.pattern_language import PatternLanguage, ImpossiblePatternError
+from paspailleur.patterns.languages.pattern_language import PatternLanguage
+from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.decorators import pattern_method, pattern_property, require_bounds
 from collections.abc import Iterable, Hashable
 

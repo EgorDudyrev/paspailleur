@@ -1,5 +1,7 @@
-from typing import TypeVar, Self
+from typing import TypeVar
 from collections.abc import Hashable
+
+from paspailleur.patterns.pattern_errors import ObsoletePatternError, ImpossiblePatternError
 
 TValue = TypeVar("TValue")  # type of pattern.value
 
@@ -64,7 +66,11 @@ class Pattern(Hashable):
         if self._language_hash == hash(self.Language):
             return True
 
-        is_uptodate = self.Language.isequal(self, self.Language(self))
+        try:
+            is_uptodate = self.Language.isequal(self, self.Language(self))
+        except ImpossiblePatternError:
+            is_uptodate = False
+
         if not is_uptodate and raise_exception:
             raise ObsoletePatternError(self.Language.stringify_pattern(self))
         return is_uptodate

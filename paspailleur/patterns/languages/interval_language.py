@@ -6,7 +6,8 @@ from typing import Optional, Literal
 from matplotlib import pyplot as plt
 
 from paspailleur.patterns.languages.decorators import pattern_property, pattern_method, NotBoundedError
-from paspailleur.patterns.languages.pattern_language import PatternLanguage, Pattern, ImpossiblePatternError
+from paspailleur.patterns.languages.pattern_language import PatternLanguage, Pattern
+from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.plotters import plot_interval_bar
 from paspailleur.patterns.languages.string_parsers import parse_interval_description
 

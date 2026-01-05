@@ -3,11 +3,11 @@ from collections.abc import Collection
 from functools import reduce
 from typing import Iterable, TypeVar, Literal
 
-import setuptools.command.install_egg_info
 from matplotlib import pyplot as plt
 
 from paspailleur.patterns.languages.decorators import require_bounds, pattern_property, pattern_method
-from paspailleur.patterns.languages.pattern_language import PatternLanguage, Pattern, ImpossiblePatternError
+from paspailleur.patterns.languages.pattern_language import PatternLanguage, Pattern
+from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.plotters import plot_wordcloud
 
 TPattern = TypeVar('TPattern', bound=Pattern)
@@ -26,12 +26,12 @@ class NgramSetLanguage(PatternLanguage):
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, *, words_universe: Iterable[str] = None, maximal_ngrams: TProtoValue = None, stopwords: Iterable[str] = None, separator: str = ' ', name: str = 'NgramSetLanguage'):
+    def __init__(self, *, words_universe: Iterable[str] = None, maximal_ngrams: TProtoValue = None, stopwords: Iterable[str] = tuple(), separator: str = ' ', name: str = 'NgramSetLanguage'):
         super().__init__(name=name)
         self.separator = separator
+        self.stopwords = stopwords
         self.words_universe = words_universe
         self.maximal_ngrams = maximal_ngrams
-        self.stopwords = stopwords
 
 
     @property
@@ -43,6 +43,11 @@ class NgramSetLanguage(PatternLanguage):
         self._words_universe = None
         if value is None:
             return
+
+        not_strings = {w for w in value if not isinstance(w, str)}
+        if not_strings:
+            raise ValueError(f"Passed words_universe contains non-string values: {not_strings}. "
+                             f"Please convert them into strings manually.")
         self._words_universe = frozenset(value)
 
     @property
@@ -56,7 +61,11 @@ class NgramSetLanguage(PatternLanguage):
             return
         if isinstance(value, str):
             value = self.parse_string_description(value)
-        self._maximal_ngrams = frozenset({self.separator.join(ngram) for ngram in self.preprocess_value(value)})
+        value = self.preprocess_value(value)
+        self._maximal_ngrams = frozenset(value)
+
+        words = {word for ngram in value for word in ngram}
+        self.words_universe = (words & self.words_universe) if self.words_universe is not None else words
 
     @property
     def stopwords(self) -> frozenset[str]:
@@ -64,10 +73,6 @@ class NgramSetLanguage(PatternLanguage):
 
     @stopwords.setter
     def stopwords(self, value):
-        self._stopwords = None
-        if value is None:
-            return
-
         self._stopwords = frozenset(value)
 
     @property
@@ -131,7 +136,12 @@ class NgramSetLanguage(PatternLanguage):
     def preprocess_value(self, value: TProtoValue) -> TValue:
         """Transform a proto-value into a valid NgramSet value"""
         value = [re.sub(r" +", " ", v).strip().split(self.separator) if isinstance(v, str) else v for v in value]
-        value: list[tuple[str, ...]] = [ngram for ngram in value if not set(ngram) <= self.stopwords]
+        value: list[tuple[str, ...]] = [tuple(ngram) for ngram in value if not set(ngram) <= self.stopwords]
+
+        not_strings = {word for ngram in value for word in ngram if not isinstance(word, str)}
+        if not_strings:
+            raise ValueError(f"Ngrams in value {value} contain non-string 'words': {not_strings}. "
+                             f"Manually convert the said words into strings to be able to create NgramSets.")
 
         if self.words_universe is not None:
             for ngram in value:
@@ -144,7 +154,7 @@ class NgramSetLanguage(PatternLanguage):
             for ngram in value:
                 if not any(self._leq_atom(ngram, max_ngram) for max_ngram in self.maximal_ngrams):
                     raise ImpossiblePatternError(
-                        f"Passed ngram {self.separator.join(ngram)} is not bounded by any of the `maximal_ngrams` of {self}"
+                        f"Passed ngram '{self.separator.join(ngram)}' is not bounded by any of the `maximal_ngrams` of {self}"
                     )
 
         return frozenset(map(tuple, value))
@@ -189,8 +199,9 @@ class NgramSetLanguage(PatternLanguage):
         if len(patterns) == 0:
             return self.max_pattern
 
-        common_ngrams = reduce(set.intersection, (self.atomise(p, 'max') for p in patterns))
-        max_common_ngrams = self._maximal_atoms(self.values(*common_ngrams))
+        common_atoms: set[Pattern] = reduce(set.intersection, (self.atomise(p, 'max') for p in patterns))
+        common_ngrams = {next(iter(p.value)) for p in common_atoms}
+        max_common_ngrams = self._maximal_atoms(common_ngrams)
         return self(max_common_ngrams)
 
     @pattern_method
@@ -198,8 +209,8 @@ class NgramSetLanguage(PatternLanguage):
         """Find the set of the minimal common super-ngrams of `patterns`"""
         if len(patterns) == 0:
             return self.min_pattern
-        common_ngrams = reduce(set.union, (p.value for p in patterns))
-        max_common_ngrams = self._maximal_atoms(self.values(*common_ngrams))
+        common_ngrams = reduce(frozenset.union, self.values(*patterns))
+        max_common_ngrams = self._maximal_atoms(common_ngrams)
         return self(max_common_ngrams)
 
     @pattern_method

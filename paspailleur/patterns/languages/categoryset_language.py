@@ -6,7 +6,8 @@ from matplotlib import pyplot as plt
 
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
 from paspailleur.patterns.pattern import Pattern
-from paspailleur.patterns.languages.pattern_language import PatternLanguage, ImpossiblePatternError
+from paspailleur.patterns.languages.pattern_language import PatternLanguage
+from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.decorators import pattern_method, pattern_property, require_bounds, \
     identity_when_unbounded
 from paspailleur.patterns.languages import plotters
