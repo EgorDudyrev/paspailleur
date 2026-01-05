@@ -92,7 +92,6 @@ class PatternStructure(BaseEstimator):
         ----------
         language: PatternLanguage, optional
         """
-        self.Language = language
         # patterns introduced by objects, related to what exact objects they introduce
         self._object_irreducibles: Optional[dict[Pattern, fbarray]] = None
         self._object_names: Optional[list[str]] = None
@@ -100,6 +99,8 @@ class PatternStructure(BaseEstimator):
         self._atomic_patterns: Optional[OrderedDict[Pattern, fbarray]] = None
         # list of indices of greater atomic patterns per every atomic pattern
         self._atomic_patterns_order: Optional[list[fbarray]] = None
+
+        self.Language = language
 
     #################################
     # Basic operations on a context #
@@ -113,19 +114,31 @@ class PatternStructure(BaseEstimator):
         return self.fitted
 
     @property
+    def Language(self) -> PatternLanguage:
+        return self._language
+
+    @Language.setter
+    def Language(self, value: PatternLanguage):
+        self._language = value
+        if self.fitted:
+            atoms_computed = self._atomic_patterns is not None
+            min_atom_support = min(aext.count() for aext in self._atomic_patterns.values()) if atoms_computed else None
+            self.fit(self.object_descriptions, atoms_computed, min_atom_support)
+
+    @property
     @require_fit
     def object_descriptions(self) -> dict[str, Pattern]:
         irreducibles_by_object = [[] for _ in range(len(self))]  # ToDo: Remember, what does it mean "irreducibles"
         for irreducible, extent in self._object_irreducibles.items():
             for obj_i in extent.search(True):
                 irreducibles_by_object[obj_i].append(irreducible)
-        return {obj_name: self.Language.join(patterns) for obj_name, patterns in zip(self._object_names, irreducibles_by_object)}
+        return {obj_name: self.Language.join(*patterns) for obj_name, patterns in zip(self._object_names, irreducibles_by_object)}
 
     @require_fit
     def object_description(self, object_: int | str) -> Pattern:
         object_ = self._object_names.index(object_) if not isinstance(object_, int) else object_
         irreducibles = [pattern for pattern, extent in self._object_irreducibles.items() if extent[object_]]
-        return self.Language.join(irreducibles)
+        return self.Language.join(*irreducibles)
 
     @require_fit
     def extent(self, pattern: Pattern, return_bitarray: bool = False) -> Union[set[str], fbarray]:
@@ -217,11 +230,10 @@ class PatternStructure(BaseEstimator):
             objects_ba = bitarray([obj in objects for obj in self._object_names])
 
         if self._atomic_patterns is not None:
-            superatoms = [atom for atom, aextent in self._atomic_patterns if basubset(aextent, objects_ba)]
-        else:
-            superatoms = []
-        proto_intent = self.Language.meet(*superatoms)
-        intent = self.Language.meet(proto_intent, *(self.object_description(g_idx) for g_idx in objects_ba.search(True)))
+            covering_atoms = {atom for atom, aextent in self._atomic_patterns.items() if basubset(objects_ba, aextent)}
+            return self.Language.join(*covering_atoms)
+
+        intent = self.Language.meet(*(self.object_description(g_idx) for g_idx in objects_ba.search(True)))
         return intent
 
     ###########################################
@@ -258,6 +270,9 @@ class PatternStructure(BaseEstimator):
         }
         >>> ps.fit(data)
         """
+        self._atomic_patterns = None
+        self._atomic_patterns_order = None
+
         object_names, objects_patterns = zip(*object_descriptions.items())
         if self.Language is None:
             languages = {pattern.Language for pattern in objects_patterns}
@@ -311,11 +326,13 @@ class PatternStructure(BaseEstimator):
         """
         min_support = to_absolute_number(min_support, len(self._object_names))
 
-        atomic_patterns: dict[Pattern, bitarray] = {atom: baones(len(self)) for atom in self.Language.atomic_patterns}
+        atomic_patterns: dict[Pattern, bitarray] = dict()
         object_irreducibles_iterator = tqdm(self._object_irreducibles.items(), total=len(self._object_irreducibles),
                                             desc='Compute atomic extents', disable=not use_tqdm)
         for oi_pattern, oi_extent in object_irreducibles_iterator:
             for atomic_pattern in self.Language.atomise(oi_pattern, 'max'):
+                if atomic_pattern not in atomic_patterns:
+                    atomic_patterns[atomic_pattern] = bazeros(len(self))
                 atomic_patterns[atomic_pattern] |= oi_extent
 
         atoms_extents: list[tuple[Pattern, fbarray]] = [
@@ -561,7 +578,7 @@ class PatternStructure(BaseEstimator):
         assert self._atomic_patterns is not None, \
             "Please initialise atomic patterns first using `ps.init_atomic_patterns()` function."
 
-        def form_yielded_value(ptrn: PatternStructure.PatternType, ext: bitarray) -> tuple[Pattern, Union[set[str], fbarray]]:
+        def form_yielded_value(ptrn: Pattern, ext: bitarray) -> tuple[Pattern, Union[set[str], fbarray]]:
             """
             Format the yielded result based on configuration.
 

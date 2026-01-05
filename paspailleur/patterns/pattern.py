@@ -43,7 +43,8 @@ class Pattern(Hashable):
     _language_reference: "PatternLanguage"
     _language_hash: int
 
-    def __init__(self, value: TValue) -> None:
+    def __init__(self, value: TValue, trust_input: bool = False) -> None:
+        value = value if trust_input else self.Language(value).value
         self._value = value
 
     @property
@@ -54,6 +55,10 @@ class Pattern(Hashable):
     @property
     def Language(self) -> "PatternLanguage":
         return self._language_reference
+
+    @property
+    def max_pattern(self):  # TODO: Refactor, this should not be in the new Pattern class
+        return self.Language.max_pattern
 
     def test_uptodate(self, raise_exception: bool = True) -> bool:
         if self._language_hash == hash(self.Language):

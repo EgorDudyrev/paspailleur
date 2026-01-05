@@ -274,7 +274,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         if isinstance(value, str):
             value = self.parse_string_description(value)
         value = self.preprocess_value(value)
-        return self.PatternClass(value)
+        return self.PatternClass(value, trust_input=True)
 
     def __call__(self, value: TProtoValue | str) -> Pattern:
         """A shorthand for PatternLanguage.create_pattern(value)"""
