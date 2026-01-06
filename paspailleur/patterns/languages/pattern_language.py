@@ -190,7 +190,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
         The operation is irreflexive, that is `issuperpattern_proper(pattern, other)` should always give `False`.
         """
-        return self.issuperpattern(other, pattern) and not self.isequal(other, pattern)
+        return self.issuperpattern(pattern, other) and not self.isequal(other, pattern)
 
     @pattern_method
     def isequal(self, pattern: Pattern, other: Pattern) -> bool:

@@ -27,7 +27,7 @@ class CartesianLanguage(PatternLanguage):
 
     @property
     def dimensions_order(self) -> tuple[str]:
-        return self._dimensions_order
+        return self._dimensions_order if hasattr(self, '_dimensions_order') else None
 
     @dimensions_order.setter
     def dimensions_order(self, value):
@@ -49,7 +49,9 @@ class CartesianLanguage(PatternLanguage):
 
     @property
     def dimension_languages(self) -> frozendict[str, PatternLanguage]:
-        return self._dimension_languages
+        if not hasattr(self, '_dimension_languages'): return None
+        if self._dimension_languages is None: return None
+        return frozendict({k: self._dimension_languages[k] for k in self._dimensions_order})
 
     @dimension_languages.setter
     def dimension_languages(self, value: dict[str, PatternLanguage]):
@@ -74,7 +76,7 @@ class CartesianLanguage(PatternLanguage):
 
         self._dimension_languages = frozendict(value)
         if self.dimensions_order is None:
-            self._dimension_languages = tuple(value.keys())
+            self._dimensions_order = tuple(value.keys())
 
     @require_bounds
     def __getitem__(self, item: str) -> PatternLanguage:
@@ -117,7 +119,7 @@ class CartesianLanguage(PatternLanguage):
             for dimname, dimpattern in p.value.items():
                 patterns_per_dimension[dimname].append(dimpattern)
         for dimname, dimlang in dimlangs.items():
-            dimlang.fit(patterns_per_dimension[dimname])
+            dimlang.fit(dict(enumerate(patterns_per_dimension[dimname])))
 
         self.dimension_languages = dimlangs
 
@@ -148,7 +150,8 @@ class CartesianLanguage(PatternLanguage):
 
         value = dict(value)
         for k in list(value):
-            if value[k].min_pattern is not None and value[k] == value[k].min_pattern:
+            min_pattern = value[k].Language.min_pattern
+            if min_pattern is not None and value[k] == min_pattern:
                 del value[k]
         dimensions_order = self.dimensions_order if self.dimensions_order is not None else sorted(value)
         dimensions_order = {dimname: idx for idx, dimname in enumerate(dimensions_order)}
@@ -187,7 +190,7 @@ class CartesianLanguage(PatternLanguage):
         if len(patterns) == 0:
             return self.max_pattern
 
-        common_dimensions: set[str] = reduce(set.intersection, map(set, self.values(*patterns)), set())
+        common_dimensions: set[str] = reduce(set.intersection, map(set, self.values(*patterns)))
         patterns_per_dimensions = {dimname: [value[dimname] for value in self.values(*patterns)] for dimname in common_dimensions}
         meet = {dimname: self[dimname].meet(*dimpatterns) for dimname, dimpatterns in patterns_per_dimensions.items()}
         return self(meet)
@@ -206,7 +209,7 @@ class CartesianLanguage(PatternLanguage):
     @pattern_method
     def issubpattern(self, pattern: Pattern, other: Pattern) -> bool:
         """Test is `pattern` is less precise (or equal) than `other`, i.e. if its patterns along each dimension is a subpattern of the respective `other`'s dimeension"""
-        if set(pattern.value) > set(other.value):
+        if not (set(pattern.value) <= set(other.value)):
             return False
 
         return all(self[dimname].issubpattern(dimpattern, other.value[dimname]) for dimname, dimpattern in pattern.value.items())
@@ -218,8 +221,10 @@ class CartesianLanguage(PatternLanguage):
         if self.issubpattern(other, pattern):
             return pattern
 
-        return self({dimname: self[dimname].difference(dimpattern, other.value[dimname])
-                     for dimname, dimpattern in pattern.value.items()})
+        return self({
+            dname: self[dname].difference(dpattern, other.value[dname]) if dname in other.value else dpattern
+            for dname, dpattern in pattern.value.items()
+        })
 
     ###################################
     # Printing and Plotting a Pattern #
