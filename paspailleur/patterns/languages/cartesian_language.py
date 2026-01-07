@@ -1,4 +1,5 @@
 import math
+from collections.abc import Iterator
 from copy import deepcopy
 from functools import reduce
 from typing import Literal, Union
@@ -168,6 +169,10 @@ class CartesianLanguage(PatternLanguage):
             return val
         setattr(self._pattern_class, '__getitem__', getitem_pattern)
 
+        def iter_pattern(pattern: Pattern) -> Iterator[Pattern]:
+            return iter(pattern.value.items())
+        setattr(self._pattern_class, '__iter__', iter_pattern)
+
 
     ##################################
     # Operations on a single Pattern #
@@ -180,7 +185,7 @@ class CartesianLanguage(PatternLanguage):
     @pattern_method
     def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Pattern]:
         """Split Cartesian pattern into a set of atomic patterns for each dimension."""
-        return {self({dimname: atom}) for dimname, dimpattern in pattern.value.items() for atom in self[dimname].atomise(dimpattern, atoms_configuration)}
+        return {self({dimname: atom}) for dimname, dimpattern in pattern.value.items() for atom in dimpattern.atomise(atoms_configuration)}
 
     ###################################
     # Operations on multiple Patterns #
@@ -193,7 +198,7 @@ class CartesianLanguage(PatternLanguage):
 
         common_dimensions: set[str] = reduce(set.intersection, map(set, self.values(*patterns)))
         patterns_per_dimensions = {dimname: [value[dimname] for value in self.values(*patterns)] for dimname in common_dimensions}
-        meet = {dimname: self[dimname].meet(*dimpatterns) for dimname, dimpatterns in patterns_per_dimensions.items()}
+        meet = {dimname: dimpatterns[0].meet(*dimpatterns[1:]) for dimname, dimpatterns in patterns_per_dimensions.items()}
         return self(meet)
 
     @pattern_method
@@ -204,7 +209,7 @@ class CartesianLanguage(PatternLanguage):
 
         all_dimensions: set[str] = reduce(set.union, map(set, self.values(*patterns)), set())
         patterns_per_dimensions = {dimname: [value[dimname] for value in self.values(*patterns) if dimname in value] for dimname in all_dimensions}
-        join = {dimname: self[dimname].join(*dimpatterns) for dimname, dimpatterns in patterns_per_dimensions.items()}
+        join = {dimname: dimpatterns[0].join(*dimpatterns[1:]) for dimname, dimpatterns in patterns_per_dimensions.items()}
         return self(join)
 
     @pattern_method

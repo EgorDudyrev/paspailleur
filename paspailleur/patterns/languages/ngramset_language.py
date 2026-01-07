@@ -237,12 +237,12 @@ class NgramSetLanguage(PatternLanguage):
     def _stringify_value(self, value: TValue) -> str:
         ngrams = sorted(value, key=lambda ngram: (-len(ngram), ngram))
         ngrams_verb = [self.separator.join(ngram) for ngram in ngrams]
-        return str(ngrams_verb)
+        return "{" + str(ngrams_verb)[1:-1] + "}"
 
     def _repr_value(self, value: TValue) -> str:
         ngrams = sorted(value, key=lambda ngram: (-len(ngram), ngram))
         ngrams_verb = [self.separator.join(ngram) for ngram in ngrams]
-        return repr(ngrams_verb)
+        return "{" + repr(ngrams_verb)[1:-1] + "}"
 
     def _format_value(self, value: TValue, spec: str) -> str:
         ngrams = sorted(value, key=lambda ngram: (-len(ngram), ngram))
