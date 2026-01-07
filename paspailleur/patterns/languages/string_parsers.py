@@ -9,7 +9,7 @@ def parse_string_of_constants(description: str, separator: str = ',') -> set[Any
     parsed_value = None
 
     try:
-        parsed_value = literal_eval(description)
+        parsed_value = eval(description)
     except Exception as e:
         pass
 
@@ -22,7 +22,7 @@ def parse_string_of_constants(description: str, separator: str = ',') -> set[Any
     parsed_value = []
     for v in value_iterator:
         try:
-            new_v = literal_eval(v)
+            new_v = eval(v)
         except:
             new_v = v
         parsed_value.append(new_v)

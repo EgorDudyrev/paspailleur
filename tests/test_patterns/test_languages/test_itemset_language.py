@@ -31,6 +31,12 @@ def test_create_pattern():
     z = PL('123')
     assert z.value == frozenset({123})
 
+    x = PL("{1, 2, 3}")
+    assert x.value == frozenset({1, 2, 3})
+
+    x = PL("frozenset({1, 2, 3})")
+    assert x.value == frozenset({1, 2, 3})
+
 
 def test_meet():
     PL = ItemSetLanguage()
