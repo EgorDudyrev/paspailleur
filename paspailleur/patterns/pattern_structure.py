@@ -814,7 +814,7 @@ class PatternStructure(BaseEstimator):
 
             return key_intent_iterator(keys_iterator)
 
-        is_single_pattern = isinstance(patterns, self.PatternType)
+        is_single_pattern = isinstance(patterns, Pattern)
         patterns = [patterns] if is_single_pattern else patterns
         patterns_extents = [(pattern, self.extent(pattern, return_bitarray=True)) for pattern in patterns]
 

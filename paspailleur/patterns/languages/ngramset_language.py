@@ -62,7 +62,7 @@ class NgramSetLanguage(PatternLanguage):
         if isinstance(value, str):
             value = self.parse_string_description(value)
         value = self.preprocess_value(value)
-        self._maximal_ngrams = frozenset(value)
+        self._maximal_ngrams = frozenset(self._maximal_atoms(value))
 
         words = {word for ngram in value for word in ngram}
         self.words_universe = (words & self.words_universe) if self.words_universe is not None else words
@@ -94,8 +94,8 @@ class NgramSetLanguage(PatternLanguage):
         self.words_universe = None
         self.maximal_ngrams = None
 
-        ngrams: set[tuple[str, ...]] = {ngram for x in X.values() for ngram in self(x).value}
-        self.maximal_ngrams = self._maximal_ngrams(self.join(*ngrams).value)
+        ngram_patterns = {self(x) for x in X.values()}
+        self.maximal_ngrams = self.join(*ngram_patterns).value
         self.words_universe = reduce(frozenset.union, self.maximal_ngrams, frozenset())
         return self
 
@@ -148,7 +148,7 @@ class NgramSetLanguage(PatternLanguage):
             for ngram in value:
                 if not set(ngram) <= self.words_universe:
                     raise ImpossiblePatternError(
-                        f"Passed ngram {self.separator.join(ngram)} contains words {set(ngram)-set(self.words_universe)} not found in `words_universe` of {self}"
+                        f"Passed ngram '{self.separator.join(ngram)}' contains words {set(ngram)-set(self.words_universe)} not found in `words_universe` of {self}"
                     )
 
         if self.maximal_ngrams is not None:
