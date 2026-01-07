@@ -174,7 +174,7 @@ class CartesianLanguage(PatternLanguage):
     @pattern_property
     def length(self, pattern: Pattern) -> int:
         """Minimal number of atomic patterns required to describe this pattern"""
-        return sum(self[k].length(dimpattern) for k, dimpattern in pattern.value.items())
+        return sum(len(dimpattern) for dimpattern in pattern.value.values())
 
     @pattern_method
     def atomise(self, pattern: Pattern, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Pattern]:

@@ -18,7 +18,7 @@ def test_init():
     PL = NgramSetLanguage(words_universe=['hello', 'world', '!'], maximal_ngrams=[('hello', 'world', '!')], stopwords=['!'], name='Custom')
     assert PL.name == 'Custom'
     assert PL.words_universe == frozenset(['hello', 'world', '!'])
-    assert PL.maximal_ngrams == frozenset({'hello world !'})
+    assert PL.maximal_ngrams == frozenset({('hello', 'world', '!')})
     assert PL.stopwords == frozenset({'!'})
 
 
