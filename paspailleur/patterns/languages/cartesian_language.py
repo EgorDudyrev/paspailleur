@@ -8,7 +8,7 @@ import numpy as np
 from frozendict import frozendict
 from matplotlib import pyplot as plt
 
-from paspailleur.patterns.languages.decorators import require_bounds, pattern_property, pattern_method
+from paspailleur.patterns.languages.decorators import require_bounds, pattern_property, pattern_method, NotBoundedError
 from paspailleur.patterns.languages.pattern_language import PatternLanguage
 from paspailleur.patterns.pattern import Pattern, TValue as DimensionTValue
 
@@ -152,7 +152,11 @@ class CartesianLanguage(PatternLanguage):
 
         value = dict(value)
         for k in list(value):
-            min_pattern = value[k].Language.min_pattern
+            try:
+                min_pattern = value[k].Language.min_pattern
+            except NotBoundedError:
+                continue
+
             if min_pattern is not None and value[k] == min_pattern:
                 del value[k]
         dimensions_order = self.dimensions_order if self.dimensions_order is not None else sorted(value)

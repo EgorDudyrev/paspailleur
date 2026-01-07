@@ -1,6 +1,6 @@
 from collections import OrderedDict
 from collections.abc import Iterator
-from typing import Literal, Self
+from typing import Literal
 
 import pandas as pd
 import pytest
@@ -582,8 +582,8 @@ def test_binarise():
 
     from sklearn.datasets import load_iris
     df = load_iris(as_frame=True)['data']
-    PClass = from_pandas(df)
-    ps = PatternStructure(PClass)
+    PL = from_pandas(df)
+    ps = PatternStructure(PL)
     ps.fit(df.to_dict('index'))
     from pandas.io.formats.printing import pprint_thing
     atom = list(ps.atomic_patterns)[0]
