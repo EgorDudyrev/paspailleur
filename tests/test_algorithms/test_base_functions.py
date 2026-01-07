@@ -1,4 +1,6 @@
 from bitarray import bitarray, frozenbitarray as fbarray
+
+from build.lib.paspailleur.pattern_structures.built_in_patterns import ItemSetPattern
 from paspailleur.patterns.pattern import Pattern
 
 from paspailleur.algorithms import base_functions as bfunc
@@ -42,6 +44,8 @@ def test_rearrange_indices():
 
 
 def test_order_patterns_via_extents():
+    Pattern = ItemSetPattern
+
     patterns_extents = [
         (Pattern(frozenset('a',)), fbarray('111')),
         (Pattern(frozenset('ab')), fbarray('110')),

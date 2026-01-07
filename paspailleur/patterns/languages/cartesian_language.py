@@ -122,6 +122,7 @@ class CartesianLanguage(PatternLanguage):
             dimlang.fit(dict(enumerate(patterns_per_dimension[dimname])))
 
         self.dimension_languages = dimlangs
+        return self
 
     #########################
     # Creation of a Pattern #

@@ -64,6 +64,7 @@ class IntervalLanguage(PatternLanguage):
             pattern = self(x)
             bounds.extend([self.lower_bound(pattern), self.upper_bound(pattern)])
         self.bound_universe = bounds
+        return self
 
     #########################
     # Creation of a Pattern #

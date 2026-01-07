@@ -97,6 +97,7 @@ class NgramSetLanguage(PatternLanguage):
         ngrams: set[tuple[str, ...]] = {ngram for x in X.values() for ngram in self(x).value}
         self.maximal_ngrams = self._maximal_ngrams(self.join(*ngrams).value)
         self.words_universe = reduce(frozenset.union, self.maximal_ngrams, frozenset())
+        return self
 
     def _maximal_atoms(self, atoms: Iterable[tuple[str, ...]]) -> set[tuple[str, ...]]:
         atoms = sorted(atoms, key=lambda ngram: len(ngram), reverse=True)

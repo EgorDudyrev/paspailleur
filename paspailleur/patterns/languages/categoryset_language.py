@@ -61,7 +61,7 @@ class CategorySetLanguage(PatternLanguage):
         """Set Language parameters according to the data `X`"""
         self.category_universe = None  # this influences self(x) function called later on
         self.category_universe = reduce(frozenset.union, [self(x).value for x in X.values()], frozenset())
-
+        return self
 
     #########################
     # Creation of a Pattern #

@@ -5,6 +5,8 @@ from bitarray import bitarray, frozenbitarray as fbarray
 import paspailleur.algorithms.base_functions as bfuncs
 import paspailleur.patterns.built_in_patterns as bip
 import paspailleur.algorithms.mine_equivalence_classes as mec
+from paspailleur.patterns.built_in_patterns import ItemSetPattern
+from paspailleur.patterns.languages.itemset_language import ItemSetLanguage
 
 
 def test_iter_intents_via_ocbo():
@@ -26,7 +28,9 @@ def test_iter_intents_via_ocbo():
         'Haast': {'Hiking', 'Observing Nature'},
         'Catlins': {'Hiking', 'Observing Nature'}
     }
-    data = {obj: bip.ItemSetPattern(descr) for obj, descr in data.items()}
+    PL = ItemSetLanguage().fit(data)
+
+    data = {obj: PL(descr) for obj, descr in data.items()}
     objects_order = ['Stewart Island', 'Fjordland NP', 'Invercargill', 'Milford Sound', 'MT. Aspiring NP', 'Te Anau',
                      'Dunedin', 'Oamaru', 'Queenstown', 'Wanaka', 'Otago Peninsula', 'Haast', 'Catlins']
     data_list = [data[k] for k in objects_order]
@@ -44,7 +48,8 @@ def test_iter_intents_via_ocbo():
         (('Bungee Jumping', 'Hiking', 'Jet Boating', 'Parachute Gliding', 'Sightseeing Flights', 'Skiing',
          'Wildwater Rafting'), bitarray('0000000011000'))  # extent: [8, 9]
     ])
-    intents_true = OrderedDict([(bip.ItemSetPattern(intent), extent) for intent, extent in intents_true.items()])
+    PL.fit(data)
+    intents_true = OrderedDict([(PL(intent), extent) for intent, extent in intents_true.items()])
 
     intents = OrderedDict(mec.iter_intents_via_ocbo(data_list))
     assert len(intents) == len(intents_true)
@@ -179,9 +184,9 @@ def test_list_stable_extents_via_gsofia():
     # Simplest tests for simple cases #
     ###################################
     atomic_patterns = OrderedDict([
-        (bip.Pattern('frozenset({1})'), fbarray('110')),
-        (bip.Pattern('frozenset({2})'), fbarray('101')),
-        (bip.Pattern('frozenset({3})'), fbarray('011'))
+        (ItemSetPattern('frozenset({1})'), fbarray('110')),
+        (ItemSetPattern('frozenset({2})'), fbarray('101')),
+        (ItemSetPattern('frozenset({3})'), fbarray('011'))
     ])
     ordering = [fbarray('000'), fbarray('000'), fbarray('000')]
     extents_true = {
