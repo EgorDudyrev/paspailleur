@@ -159,7 +159,7 @@ class CategorySetLanguage(PatternLanguage):
     def plot(
             self, pattern: Pattern,
             ax: plt.Axes = None, subpattern: Pattern = None, type_: Literal['grid', 'wordcloud'] = 'wordcloud',
-            cmap=plt.cm.get_cmap('Accent'), vals_per_row: int = None,
+            cmap=plt.colormaps.get_cmap('Accent'), vals_per_row: int = None,
             random_state: int = 42, scale_font_with_length: bool = True,
             **kwargs
     ) -> None:

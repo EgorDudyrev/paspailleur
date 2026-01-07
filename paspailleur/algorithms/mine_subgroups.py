@@ -366,6 +366,7 @@ def iter_subgroups_via_atoms(
     global_extent = goal_objects | ~goal_objects
 
     atoms, atom_extents, subatoms_order = extract_subatoms_data(goal_objects, atomic_patterns, subatoms_order, tp_min)
+    join_func = atoms[0].Language.join
 
     # now subatoms, subatom_extents, and subatoms_order are fully established
     antichain_iterator = bfuncs.iterate_antichains(subatoms_order, max_length=max_subgroup_length)
@@ -401,7 +402,7 @@ def iter_subgroups_via_atoms(
             continue
 
         found_closures.append(ac_closure)
-        pattern = reduce(atoms[0].__class__.__or__, (atoms[i] for i in antichain), atoms[0].min_pattern)
+        pattern = join_func(*(atoms[i] for i in antichain))
         yield pattern, ac_extent, ac_quality
         refine_antichain = False
     pbar.close()

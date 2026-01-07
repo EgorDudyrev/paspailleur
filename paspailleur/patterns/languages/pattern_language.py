@@ -1,5 +1,4 @@
 import ast
-import warnings
 from collections.abc import Iterator
 from typing import TypeVar, Literal, Callable
 
@@ -140,15 +139,6 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
-    @pattern_method
-    def intersection(self, *patterns: Pattern) -> Pattern:
-        """Alias for `meet` method"""
-        warnings.warn(DeprecationWarning(
-            '`PatternLanguage.intersection` is deprecated, use `meet` instead. '
-            'The method is deprecated because for some languages (such as CategorySetLanguage and IntervalLanguage), '
-            'the meet operation is defined as the union of patterns.'
-        ))
-        return self.meet(*patterns)
 
     @pattern_method
     def join(self, *patterns: Pattern) -> Pattern:
@@ -160,15 +150,6 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
         """
         raise NotImplementedError
 
-    @pattern_method
-    def union(self, *patterns: Pattern) -> Pattern:
-        """Alias for `join` method"""
-        warnings.warn(DeprecationWarning(
-            '`PatternLanguage.union` is deprecated, use `join` instead. '
-            'The method is deprecated because for some languages (such as CategorySetLanguage and IntervalLanguage), '
-            'the join operation is defined as the intersection of patterns.'
-        ))
-        return self.join(*patterns)
 
     @pattern_method
     def difference(self, pattern: Pattern, *others: Pattern) -> Pattern:
