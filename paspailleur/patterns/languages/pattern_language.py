@@ -212,7 +212,7 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
 
     def repr_pattern(self, pattern: Pattern) -> str:
         """Return a detailed string representation of the `pattern`"""
-        return f"{repr(self)}({self._repr_value(pattern.value)})"
+        return self._repr_value(pattern.value)
 
     def _repr_value(self, value: TValue) -> str:
         return repr(value)

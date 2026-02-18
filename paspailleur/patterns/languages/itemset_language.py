@@ -159,13 +159,13 @@ class ItemSetLanguage(PatternLanguage):
     # Printing and Plotting a Pattern #
     ###################################
     def _stringify_value(self, value: TValue) -> str:
-        return str(set(value))
+        return str(set(value)) if len(value) != 1 else str(next(iter(value)))
 
     def _repr_value(self, value: TValue) -> str:
-        return repr(set(value))
+        return repr(set(value)) if len(value) != 1 else repr(next(iter(value)))
 
     def _format_value(self, value: TValue, spec: str) -> str:
-        return f"{set(value):{spec}}"
+        return f"{set(value):{spec}}" if len(value) != 1 else f"{next(iter(value)):{spec}}"
 
     @pattern_method
     def plot(
