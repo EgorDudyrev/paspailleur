@@ -84,13 +84,13 @@ class PatternStructure(BaseEstimator):
     min_pattern
         Return the minimal pattern in the structure.
     """
-    def __init__(self, language: PatternLanguage = None):
+    def __init__(self, Language: PatternLanguage = None):
         """
         Initialize the PatternStructure with a specific pattern class.
 
         Parameters
         ----------
-        language: PatternLanguage, optional
+        Language: PatternLanguage, optional
         """
         # patterns introduced by objects, related to what exact objects they introduce
         self._object_irreducibles: Optional[dict[Pattern, fbarray]] = None
@@ -100,7 +100,7 @@ class PatternStructure(BaseEstimator):
         # list of indices of greater atomic patterns per every atomic pattern
         self._atomic_patterns_order: Optional[list[fbarray]] = None
 
-        self.Language = language
+        self.Language = Language
 
     #################################
     # Basic operations on a context #
