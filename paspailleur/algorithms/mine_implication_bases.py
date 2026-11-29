@@ -4,7 +4,7 @@ from typing import Iterable, OrderedDict, Iterator, Union
 from bitarray import frozenbitarray as fbarray, bitarray
 from bitarray.util import zeros as bazeros, subset as basubset
 
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 from paspailleur.algorithms import base_functions as bfuncs
 
 

@@ -8,7 +8,9 @@ from bitarray.util import zeros as bazeros, subset as basubset
 from tqdm.auto import tqdm
 
 from caspailleur.order import sort_intents_inclusion, inverse_order
-from paspailleur.pattern_structures.pattern import Pattern
+
+from paspailleur.patterns.languages.decorators import NotBoundedError
+from paspailleur.patterns.pattern import Pattern
 
 
 def extension(pattern: Pattern, objects_per_pattern: dict[Pattern, bitarray]) -> bitarray:
@@ -71,17 +73,9 @@ def intention(objects: bitarray, objects_per_pattern: dict[Pattern, bitarray]) -
     >>> bfuncs.intention(obj_ba, obj_to_patterns)
     Pattern(frozenset({'a', 'b', 'c'}))
     """
-    super_patterns = [ptrn for ptrn, irr_ext in objects_per_pattern.items()
-                      if basubset(objects, irr_ext)] #if basubset(irr_ext, objects)]
+    language = next(pattern for pattern in objects_per_pattern.keys()).Language
     super_patterns = [ptrn for ptrn, irr_ext in objects_per_pattern.items() if (objects & irr_ext).any()]
-    if super_patterns:
-        first_pattern = super_patterns[0]
-        return reduce(first_pattern.__class__.__and__, super_patterns, first_pattern)
-
-    some_pattern = next(pattern for pattern in objects_per_pattern.keys())
-    if some_pattern.max_pattern is not None:
-        return some_pattern.max_pattern
-    return maximal_pattern(objects_per_pattern)
+    return language.meet(*super_patterns)
 
 
 def patternise_description(
@@ -161,10 +155,10 @@ def minimal_pattern(objects_per_pattern: dict[Pattern, bitarray]) -> Pattern:
     Pattern(frozenset({'a'}))
     """
     some_pattern = next(pattern for pattern in objects_per_pattern)
-    if some_pattern.min_pattern is not None:
-        return some_pattern.min_pattern
-
-    return reduce(some_pattern.__class__.__and__, objects_per_pattern, some_pattern)
+    try:
+        return some_pattern.Language.min_pattern
+    except NotBoundedError:
+        return some_pattern.Language.meet(*objects_per_pattern.keys())
 
 
 def maximal_pattern(objects_per_pattern: dict[Pattern, bitarray]) -> Pattern:
@@ -190,10 +184,10 @@ def maximal_pattern(objects_per_pattern: dict[Pattern, bitarray]) -> Pattern:
     Pattern(frozenset({'a', 'b', 'c', 'd', 'e'}))
     """
     some_pattern = next(pattern for pattern in objects_per_pattern)
-    if some_pattern.max_pattern is not None:
-        return some_pattern.max_pattern
-
-    return reduce(some_pattern.__class__.__or__, objects_per_pattern, some_pattern)
+    try:
+        return some_pattern.Language.max_pattern
+    except NotBoundedError:
+        return some_pattern.Language.join(*objects_per_pattern.keys())
 
 
 def group_objects_by_patterns(objects_patterns: list[Pattern]) -> dict[Pattern, bitarray]:

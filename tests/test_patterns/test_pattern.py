@@ -1,21 +1,27 @@
-from paspailleur.pattern_structures.pattern import Pattern
+import operator
+from functools import reduce
+
+import pytest
+
+from paspailleur.patterns.languages.decorators import pattern_method
+from paspailleur.patterns.languages.pattern_language import PatternLanguage
+from paspailleur.patterns.pattern import Pattern
 from bitarray import frozenbitarray as fbarray
 
 
 def test_init():
-    a = Pattern(frozenset({1, 2, 3}))
-    b = Pattern(fbarray('10011'))
+    with pytest.raises(ValueError):
+        Pattern(42)
 
-    try:
-        pattern_set = {a, b}
-    except TypeError as e:
-        assert False, e
-
-    a2 = Pattern("frozenset({1, 2, 3})")
-    assert a2 == a
+    PClass = PatternLanguage().PatternClass
+    a = PClass(frozenset({1, 2, 3}))
+    assert a.value == frozenset({1, 2, 3})
+    assert {a}
 
 
 def test_eq():
+    Pattern = PatternLanguage().PatternClass
+
     a = Pattern(frozenset({1,2,3}))
     b = Pattern(frozenset({1,2,3}))
     c = Pattern(frozenset({3}))
@@ -36,42 +42,61 @@ def test_eq():
 
 
 def test_and():
+    class Language(PatternLanguage):
+        @pattern_method
+        def meet(self, *patterns):
+            return self(reduce(operator.and_, self.values(*patterns)))
+    Pattern = Language().PatternClass
+
+
     a = Pattern(frozenset({1, 2, 3}))
     b = Pattern(frozenset({0, 2, 3}))
     meet = Pattern(frozenset({2, 3}))
     assert a & b == meet
-    assert a.intersection(b) == meet
 
     a = Pattern(fbarray('10011'))
     b = Pattern(fbarray('01011'))
     meet = Pattern(fbarray('00011'))
     assert a & b == meet
-    assert a.intersection(b) == meet
 
 
 def test_or():
+    class Language(PatternLanguage):
+        @pattern_method
+        def join(self, *patterns):
+            return self(reduce(operator.or_, self.values(*patterns)))
+    Pattern = Language().PatternClass
+
     a = Pattern(frozenset({1, 2, 3}))
     b = Pattern(frozenset({0, 2, 3}))
     join = Pattern(frozenset({0, 1, 2, 3}))
     assert a | b == join
-    assert a.union(b) == join
 
     a = Pattern(fbarray('10011'))
     b = Pattern(fbarray('01011'))
     join = Pattern(fbarray('11011'))
     assert a | b == join
-    assert a.union(b) == join
 
 
 def test_substraction():
+    class Language(PatternLanguage):
+        @pattern_method
+        def difference(self, *patterns):
+            return self(reduce(operator.sub, self.values(*patterns)))
+    Pattern = Language().PatternClass
     a = Pattern(frozenset({1, 2, 3}))
     b = Pattern(frozenset({0, 2, 3}))
     sub = Pattern(frozenset({1}))
-    assert a - b == a  # since subtraction is not really defined
-    assert a.difference(b) == a  # since subtraction is not really defined
+    assert a - b == sub
 
 
 def test_comparisons():
+    class Language(PatternLanguage):
+        @pattern_method
+        def issubpattern(self, pattern, other):
+            return pattern.value <= other.value
+    Pattern = Language().PatternClass
+
     a = Pattern(frozenset({1, 2, 3}))
     b = Pattern(frozenset({0, 2, 3}))
     c = Pattern(frozenset({2, 3}))
@@ -100,47 +125,10 @@ def test_comparisons():
 
 
 def test_repr():
+    Pattern = PatternLanguage().PatternClass
+
     a = Pattern(frozenset({1, 2, 3}))
     assert str(a) == "frozenset({1, 2, 3})"
 
     a = Pattern(fbarray('10011'))
     assert str(a) == "frozenbitarray('10011')"
-
-
-def test_joinable_meetable_atomisable_properties():
-    value = frozenset({1, 2, 3})
-    a = Pattern(value)
-    assert a.meetable
-    assert a.joinable
-    assert not a.atomisable
-    assert a.substractable
-
-    class APattern(Pattern):
-        @property
-        def atomic_patterns(self):
-            return [self.__class__(self.value)]
-    a = APattern(value)
-    assert a.atomisable
-
-    class NMPattern(Pattern):
-        def __and__(self, other):
-            raise NotImplementedError
-    a = NMPattern(value)
-    assert not a.meetable
-
-    class NJPatter(Pattern):
-        def __or__(self, other):
-            raise NotImplementedError
-    a = NJPatter(value)
-    assert not a.joinable
-
-    class NSPattern(Pattern):
-        def __sub__(self, other):
-            raise NotImplementedError
-    a = NSPattern(value)
-    assert not a.substractable
-
-
-def test_parse_string_description():
-    value = frozenset([1, 2, 3])
-    assert Pattern.parse_string_description(str(value)) == value

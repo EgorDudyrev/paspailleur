@@ -10,7 +10,7 @@ bitarray==3.0.0
     #   paspailleur (pyproject.toml)
 caspailleur==0.2.1
     # via paspailleur (pyproject.toml)
-contourpy==1.3.1
+contourpy==1.3.0
     # via matplotlib
 cycler==0.12.1
     # via matplotlib
@@ -30,13 +30,13 @@ joblib==1.4.2
     # via
     #   scikit-learn
     #   scikit-mine
-kiwisolver==1.4.8
+kiwisolver==1.4.7
     # via matplotlib
-matplotlib==3.10.0
+matplotlib==3.9.4
     # via scikit-mine
-networkx==3.4.2
+networkx==3.2.1
     # via scikit-mine
-numpy==2.2.1
+numpy==2.0.2
     # via
     #   caspailleur
     #   contourpy
@@ -72,7 +72,7 @@ scikit-learn==1.6.1
     # via scikit-mine
 scikit-mine==1.0.0
     # via caspailleur
-scipy==1.15.1
+scipy==1.13.1
     # via
     #   scikit-learn
     #   scikit-mine

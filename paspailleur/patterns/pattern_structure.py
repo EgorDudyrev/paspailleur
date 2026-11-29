@@ -1,17 +1,23 @@
+import functools
 import warnings
 from collections import OrderedDict
+from collections.abc import Callable
 from functools import reduce, partial
 from operator import itemgetter
-from typing import Type, TypeVar, Union, Collection, Optional, Iterator, Generator, Literal, Iterable, Sized, NamedTuple
+from typing import Union, Collection, Optional, Iterator, Generator, Literal, Iterable, Sized, NamedTuple
 
 import pandas as pd
 from bitarray import bitarray, frozenbitarray as fbarray
-from bitarray.util import zeros as bazeros, subset as basubset
+from bitarray.util import zeros as bazeros, subset as basubset, ones as baones
+
 from caspailleur import inverse_order
 
 from caspailleur.io import to_absolute_number
+from sklearn.base import BaseEstimator
+from sklearn.exceptions import NotFittedError
 from tqdm.auto import tqdm
 
+from .languages.pattern_language import PatternLanguage
 from .pattern import Pattern
 
 from paspailleur.algorithms import base_functions as bfuncs, mine_equivalence_classes as mec, mine_subgroups as msubg
@@ -23,7 +29,18 @@ SubgroupData = NamedTuple('SubgroupData', [('pattern', Pattern), ('extent', Unio
                                            ('quality_value', float), ('quality_name', str)])
 
 
-class PatternStructure:
+
+def require_fit(func: Callable) -> Callable:
+    @functools.wraps(func)
+    def wrapper(structure_self: "PatternStructure", *args, **kwargs) -> Callable:
+        if structure_self.objects is None:
+            raise NotFittedError("The data is unknown. Fit the PatternStructure to your data using .fit(...) method")
+        return func(structure_self, *args, **kwargs)
+    wrapper._requires_fit = True
+    return wrapper
+
+
+class PatternStructure(BaseEstimator):
     """
     A class to process complex datasets where every row (called object) is described by one pattern.
 
@@ -68,30 +85,64 @@ class PatternStructure:
     min_pattern
         Return the minimal pattern in the structure.
     """
-    PatternType = TypeVar('PatternType', bound=Pattern)
-
-    def __init__(self, pattern_type: Type[Pattern] = None):
+    def __init__(self, Language: PatternLanguage = None):
         """
         Initialize the PatternStructure with a specific pattern class.
 
         Parameters
         ----------
-        pattern_type: Type[Pattern], optional
-            The type of Pattern to use (default is Pattern).
+        Language: PatternLanguage, optional
         """
-        self.PatternType = pattern_type
         # patterns introduced by objects, related to what exact objects they introduce
-        self._object_irreducibles: Optional[dict[pattern_type, fbarray]] = None
+        self._object_irreducibles: Optional[dict[Pattern, fbarray]] = None
         self._object_names: Optional[list[str]] = None
-        # smallest nontrivial patterns, related to what objects they describe
-        self._atomic_patterns: Optional[OrderedDict[pattern_type, fbarray]] = None
+        # smallest join-irreducible patterns, related to what objects they describe
+        self._atomic_patterns: Optional[OrderedDict[Pattern, fbarray]] = None
         # list of indices of greater atomic patterns per every atomic pattern
         self._atomic_patterns_order: Optional[list[fbarray]] = None
+
+        self.Language = Language if isinstance(Language, PatternLanguage) else Language() if issubclass(Language, PatternLanguage) else None
 
     #################################
     # Basic operations on a context #
     #################################
-    def extent(self, pattern: PatternType, return_bitarray: bool = False) -> Union[set[str], fbarray]:
+    @property
+    def fitted(self) -> bool:
+        return self._object_names is not None and self._object_irreducibles is not None
+
+    def __sklearn_is_fitted__(self) -> bool:
+        """Alias of `bounded` property for the sake of scikit-learn BaseEstimator compatibility"""
+        return self.fitted
+
+    @property
+    def Language(self) -> PatternLanguage:
+        return self._language
+
+    @Language.setter
+    def Language(self, value: PatternLanguage):
+        self._language = value
+        if self.fitted:
+            atoms_computed = self._atomic_patterns is not None
+            min_atom_support = min(aext.count() for aext in self._atomic_patterns.values()) if atoms_computed else None
+            self.fit(self.object_descriptions, atoms_computed, min_atom_support)
+
+    @property
+    @require_fit
+    def object_descriptions(self) -> dict[str, Pattern]:
+        irreducibles_by_object = [[] for _ in range(len(self))]  # ToDo: Remember, what does it mean "irreducibles"
+        for irreducible, extent in self._object_irreducibles.items():
+            for obj_i in extent.search(True):
+                irreducibles_by_object[obj_i].append(irreducible)
+        return {obj_name: self.Language.join(*patterns) for obj_name, patterns in zip(self._object_names, irreducibles_by_object)}
+
+    @require_fit
+    def object_description(self, object_: Union[int,str]) -> Pattern:
+        object_ = self._object_names.index(object_) if not isinstance(object_, int) else object_
+        irreducibles = [pattern for pattern, extent in self._object_irreducibles.items() if extent[object_]]
+        return self.Language.join(*irreducibles)
+
+    @require_fit
+    def extent(self, pattern: Pattern, return_bitarray: bool = False) -> Union[set[str], fbarray]:
         """
         Compute the extent of a given pattern.
 
@@ -120,22 +171,34 @@ class PatternStructure:
         >>> ps.extent(p)
         {'obj1', 'obj2'}
         """
-        if not self._object_irreducibles or not self._object_names:
-            raise ValueError('The data is unknown. Fit the PatternStructure to your data using .fit(...) method')
+        form_output = (lambda ext: ext) if return_bitarray else (lambda ext: self.verbalise_extent(ext))
 
-        extent = None
-        if pattern.atomisable and self._atomic_patterns is not None:
-            atoms = pattern.atomise('min')
-            if all(atom in self._atomic_patterns for atom in atoms):
-                total_extent = ~bazeros(len(self._object_names))
-                extent = reduce(fbarray.__and__, (self._atomic_patterns[atom] for atom in atoms), total_extent)
-        extent = bfuncs.extension(pattern, self._object_irreducibles) if extent is None else extent
+        total_extent = fbarray(baones(len(self)))
+        if pattern == self.Language.min_pattern:
+            return form_output(total_extent)
 
-        if return_bitarray:
-            return fbarray(extent)
-        return {self._object_names[g] for g in extent.search(True)}
+        if self._atomic_patterns is not None:
+            atoms_min = self.Language.atomise(pattern, 'min')
+            if all(atom in self._atomic_patterns for atom in atoms_min):
+                extent = self._intersect_extents((self._atomic_patterns[atom] for atom in atoms_min))
+                return form_output(extent)
 
-    def intent(self, objects: Union[Collection[str], fbarray]) -> PatternType:
+            known_atoms = (atom for atom in self.Language.atomise(pattern, 'max') if atom in self._atomic_patterns)
+            proto_extent = self._intersect_extents((self._atomic_patterns[atom] for atom in known_atoms))
+        else:  # if _atomic_patterns were not computed
+            proto_extent = total_extent
+
+        extent = bitarray(proto_extent)
+        for g_idx in proto_extent.search(True):
+            if not self.Language.issubpattern(pattern, self.object_description(g_idx)):
+                extent[g_idx] = False
+        return form_output(extent)
+
+    def _intersect_extents(self, extents: Iterable[fbarray]) -> fbarray:
+        return reduce(fbarray.__and__, extents, fbarray(baones(len(self))))
+
+    @require_fit
+    def intent(self, objects: Union[Collection[str], fbarray]) -> Pattern:
         """
         Compute the intent of a given set of objects.
 
@@ -161,32 +224,25 @@ class PatternStructure:
         >>> ps.intent(['obj1', 'obj2'])
         Pattern('A')
         """
-        if not self._object_irreducibles or not self._object_names:
-            raise ValueError('The data is unknown. Fit the PatternStructure to your data using .fit(...) method')
-
-
         if isinstance(objects, bitarray):
             objects_ba = objects
         else:  # not isinstance(objects_ba, bitarray):
             objects = set(objects)
             objects_ba = bitarray([obj in objects for obj in self._object_names])
 
-        if self._atomic_patterns is None:
-            return bfuncs.intention(objects_ba, self._object_irreducibles)
+        if self._atomic_patterns is not None:
+            covering_atoms = {atom for atom, aextent in self._atomic_patterns.items() if basubset(objects_ba, aextent)}
+            return self.Language.join(*covering_atoms)
 
-        selected_atoms = {i: atom for i, (atom, aextent) in enumerate(self._atomic_patterns.items())
-                          if basubset(objects_ba, aextent)}
-
-        if not selected_atoms:
-            return self.PatternType.get_min_pattern()
-        return reduce(self.PatternType.__or__, selected_atoms.values())
+        intent = self.Language.meet(*(self.object_description(g_idx) for g_idx in objects_ba.search(True)))
+        return intent
 
     ###########################################
     # Initialisation of the Pattern Structure #
     ###########################################
     def fit(
             self,
-            object_descriptions: dict[str, PatternType],
+            object_descriptions: dict[str, Pattern],
             compute_atomic_patterns: bool = None, min_atom_support: Union[int, float] = 0,
             use_tqdm: bool = False
         ):
@@ -215,26 +271,22 @@ class PatternStructure:
         }
         >>> ps.fit(data)
         """
+        self._atomic_patterns = None
+        self._atomic_patterns_order = None
+
         object_names, objects_patterns = zip(*object_descriptions.items())
-        if self.PatternType is None:  # try to automatically identify the PatternType
-            PatternTypes = {pattern.__class__ for pattern in objects_patterns if isinstance(pattern, Pattern)}
-            if len(PatternTypes) > 1:
+        if self.Language is None:
+            languages = {pattern.Language for pattern in objects_patterns}
+            if len(languages) > 1:
                 raise ValueError(
-                    f'PatternType of the PatternStructure cannot be identified as `object_descriptions` provided into '
-                    f'`PatternStructure.fit()` function have multiple pattern types: {PatternTypes}. '
+                    f'Language of the PatternStructure cannot be identified since `object_descriptions` provided into '
+                    f'`PatternStructure.fit()` function have multiple pattern languages: {languages}. '
                     f'Convert all objects descriptions to a single pattern type and run fit() function once again.')
-            self.PatternType = next(iter(PatternTypes))
+            self.Language = next(iter(languages))
 
-        objects_patterns = list(objects_patterns)
-        for i in range(len(objects_patterns)):
-            if isinstance(objects_patterns[i], self.PatternType): continue
+        self.Language.fit(object_descriptions)
 
-            try:
-                objects_patterns[i] = self.PatternType(objects_patterns[i])
-            except Exception as e:
-                raise ValueError(f"Value of object '{object_names[i]}' cannot be converted to "
-                                 f"PatternType '{self.PatternType}'. The raised error is: {e}.")
-
+        objects_patterns = [self.Language(pattern) for pattern in objects_patterns]
 
         object_irreducibles = bfuncs.group_objects_by_patterns(objects_patterns)
 
@@ -242,11 +294,12 @@ class PatternStructure:
         self._object_irreducibles = {k: fbarray(v) for k, v in object_irreducibles.items()}
 
         if compute_atomic_patterns is None:
-            compute_atomic_patterns = objects_patterns[0].atomisable
+            compute_atomic_patterns = self.Language._is_implemented(self.Language.atomise)
 
         if compute_atomic_patterns:
             self.init_atomic_patterns(use_tqdm=use_tqdm, min_support=min_atom_support)
 
+    @require_fit
     def init_atomic_patterns(self, min_support: Union[int, float] = 0, use_tqdm: bool = False):
         """
         Compute the set of all patterns that cannot be obtained by join of other patterns
@@ -275,40 +328,72 @@ class PatternStructure:
         """
         min_support = to_absolute_number(min_support, len(self._object_names))
 
-        atomic_patterns: dict[Pattern, bitarray] = {}
-        object_irreducibles_iterator = tqdm(self._object_irreducibles.items(), total=len(self._object_irreducibles),
-                                            desc='Compute atomic extents', disable=not use_tqdm)
-        for oi_pattern, oi_extent in object_irreducibles_iterator:
-            for atomic_pattern in oi_pattern.atomise(atoms_configuration='max'):
-                if atomic_pattern not in atomic_patterns:
-                    atomic_patterns[atomic_pattern] = bitarray(len(oi_extent))
-                atomic_patterns[atomic_pattern] |= oi_extent
+        atomic_patterns: dict[Pattern, int] = {}
+        atom_extents: dict[Pattern, fbarray] = OrderedDict()
+        atoms_order: list[set[int]] = []
+        atom_generator = self.Language.atomic_patterns_generator(controlled=True)
+        dig_down : bool = None
+        pbar = tqdm(disable=not use_tqdm, desc='Mine atomic patterns')
+        try:
+            while True:
+                atom, subatoms = atom_generator.send(dig_down)
+                protoextent = ~bazeros(len(self.objects))
+                for subatom in subatoms: protoextent &= atom_extents[subatom]
 
-        atoms_extents: list[tuple[Pattern, fbarray]] = [
-            (atom, fbarray(extent)) for atom, extent in atomic_patterns.items()
-            if extent.count() >= min_support
-        ]
+                extent = protoextent.copy()
+                for oi_pattern, oi_extent in self._object_irreducibles.items():
+                    if (oi_extent & extent).any():
+                        if not (atom <= oi_pattern):
+                            extent &= ~oi_extent
 
-        atoms_order = bfuncs.order_patterns_via_extents(atoms_extents, use_tqdm=use_tqdm)
+                if extent.count() >= min_support:
+                    atomic_patterns[atom] = len(atomic_patterns)
+                    atom_extents[atom] = fbarray(extent)
+                    subatoms_trans = set()
+                    for subatom in subatoms:
+                        subatom_i = atomic_patterns[subatom]
+                        subatoms_trans |= {subatom_i} | atoms_order[subatom_i]
+                    atoms_order.append(subatoms_trans)
 
-        def topological_key(atom_idx):
-            extent: fbarray = atoms_extents[atom_idx][1]
-            superatoms = atoms_order[atom_idx]
+                dig_down = extent.any() and extent.count() >= min_support
+                pbar.update(1)
+        except StopIteration:
+            pbar.close()
 
-            return -extent.count(), tuple(extent.search(True)), -superatoms.count(), tuple(superatoms.search(True))
-        topologic_indices = sorted(range(len(atoms_extents)), key=topological_key)
-        atoms_order = bfuncs.rearrange_indices(atoms_order, atoms_extents, [atoms_extents[i] for i in topologic_indices])
-        atoms_extents = [atoms_extents[i] for i in topologic_indices]
+        #atoms_extents: list[tuple[Pattern, fbarray]] = [
+        #    (atom, fbarray(extent)) for atom, extent in atomic_patterns.items()
+        #    if extent.count() >= min_support
+        #]
 
-        atomic_patterns = OrderedDict(atoms_extents)
-        self._atomic_patterns = atomic_patterns
-        self._atomic_patterns_order = [fbarray(ba) for ba in atoms_order]
+        #atoms_order = bfuncs.order_patterns_via_extents(atoms_extents, use_tqdm=use_tqdm)
+
+        #def topological_key(atom_idx, atoms_order_ = atoms_order):
+        #    extent: fbarray = atoms_extents[atom_idx][1]
+        #    superatoms = atoms_order_[atom_idx]
+
+        #    return -extent.count(), tuple(extent.search(True)), -superatoms.count(), tuple(superatoms.search(True))
+        #topologic_indices = sorted(range(len(atoms_extents)), key=topological_key)
+        #atoms_order = bfuncs.rearrange_indices(atoms_order, atoms_extents, [atoms_extents[i] for i in topologic_indices])
+        #atoms_extents = [atoms_extents[i] for i in topologic_indices]
+
+        atoms_order_ba = []
+        for iset in atoms_order:
+            ba = bazeros(len(atomic_patterns))
+            for i in iset: ba[i] = True
+            atoms_order_ba.append(ba)
+        atoms_super_order_ba = [bitarray(len(atomic_patterns)) for _ in atomic_patterns]
+        for i, subatom_idxs in enumerate(atoms_order):
+            for subatom_i in subatom_idxs:
+                atoms_super_order_ba[subatom_i][i] = True
+
+        self._atomic_patterns = atom_extents
+        self._atomic_patterns_order = [fbarray(ba) for ba in atoms_super_order_ba]
 
     #######################################
     # Properties that are easy to compute #
     #######################################
     @property
-    def min_pattern(self) -> PatternType:
+    def min_pattern(self) -> Pattern:
         """
         Return the minimal pattern in the structure.
 
@@ -331,12 +416,10 @@ class PatternStructure:
         >>> ps.min_pattern
         Pattern("...")  # minimal pattern across objects
         """
-        if not self._object_irreducibles:
-            raise ValueError('The data is unknown. Fit the PatternStructure to your data using .fit(...) method')
-        return bfuncs.minimal_pattern(self._object_irreducibles)
+        return self.Language.min_pattern
 
     @property
-    def max_pattern(self) -> PatternType:
+    def max_pattern(self) -> Pattern:
         """
         Return the maximal pattern in the structure.
 
@@ -359,38 +442,10 @@ class PatternStructure:
         >>> ps.max_pattern
         Pattern("A | B")
         """
-        if not self._object_irreducibles:
-            raise ValueError('The data is unknown. Fit the PatternStructure to your data using .fit(...) method')
-
-        return bfuncs.maximal_pattern(self._object_irreducibles)
+        return self.Language.max_pattern
 
     @property
-    def max_atoms(self) -> set[PatternType]:
-        """
-        Return the maximal atomic patterns in the structure.
-
-        Maximal atoms are those atomic patterns that cannot be subsumed by any other.
-
-        Returns
-        -------
-        max_atoms: set[PatternType]
-            A set of maximal atomic patterns.
-
-        Examples
-        --------
-        >>> ps = PatternStructure()
-        >>> ps.fit({"obj1": Pattern("A"), "obj2": Pattern("A & B")})
-        >>> ps.max_atoms
-        {Pattern("A")}
-        """
-        some_pattern = next(p for p in self._object_irreducibles)
-        max_atoms = some_pattern.maximal_atoms
-        if max_atoms is None:
-            return set()
-        return max_atoms
-
-    @property
-    def atomic_patterns(self) -> OrderedDict[PatternType, set[str]]:
+    def atomic_patterns(self) -> OrderedDict[Pattern, set[str]]:
         """
         Return the atomic patterns in the structure.
 
@@ -424,7 +479,7 @@ class PatternStructure:
         return sum(1 for _ in self.iter_atomic_patterns(return_bitarrays=True))
 
     @property
-    def atomic_patterns_order(self) -> dict[PatternType, set[PatternType]]:
+    def atomic_patterns_order(self) -> dict[Pattern, set[Pattern]]:
         """
         Return the partial order of atomic patterns, i.e. for every atomic pattern show all its atomic super-patterns.
 
@@ -459,7 +514,7 @@ class PatternStructure:
         return df
 
     @property
-    def premaximal_patterns(self) -> dict[PatternType, set[str]]:
+    def premaximal_patterns(self) -> dict[Pattern, set[str]]:
         """
         Return the premaximal patterns in the structure.
 
@@ -484,7 +539,7 @@ class PatternStructure:
     # Pattern Iterators #
     #####################
     def _filter_atomic_patterns_by_support(self, support_characteristic: Literal["any", "maximal", "minimal"])\
-            -> tuple[OrderedDict[PatternType, fbarray], list[bitarray]]:
+            -> tuple[OrderedDict[Pattern, fbarray], list[bitarray]]:
         if support_characteristic not in {'maximal', 'minimal', 'any'}:
             raise ValueError(f"Unsupported value for `support_characteristic`: {support_characteristic}. "
                              f"The only accepted values are 'any`, 'maximal', and 'minimal'.")
@@ -513,7 +568,7 @@ class PatternStructure:
         return_bitarrays: bool = False,
         kind: Literal["bruteforce", "ascending", "ascending controlled"] = 'bruteforce',
         support_characteristic: Literal["any", "maximal", "minimal"] = "any",
-    ) -> Generator[tuple[PatternType, Union[set[str], fbarray]], Union[bool, None], None]:
+    ) -> Generator[tuple[Pattern, Union[set[str], fbarray]], Union[bool, None], None]:
         """
         Iterate over atomic patterns in the pattern structure.
 
@@ -557,7 +612,7 @@ class PatternStructure:
         assert self._atomic_patterns is not None, \
             "Please initialise atomic patterns first using `ps.init_atomic_patterns()` function."
 
-        def form_yielded_value(ptrn: PatternStructure.PatternType, ext: bitarray) -> tuple[Pattern, Union[set[str], fbarray]]:
+        def form_yielded_value(ptrn: Pattern, ext: bitarray) -> tuple[Pattern, Union[set[str], fbarray]]:
             """
             Format the yielded result based on configuration.
 
@@ -608,9 +663,10 @@ class PatternStructure:
 
     def iter_premaximal_patterns(self, return_extents: bool = True, return_bitarrays: bool = False
         ) -> Union[
-        Iterator[PatternType],
-        Iterator[tuple[PatternType, set[str]]],
-        Iterator[tuple[PatternType, fbarray]]]:
+        Iterator[Pattern],
+        Iterator[tuple[Pattern, set[str]]],
+        Iterator[tuple[Pattern, fbarray]]
+    ]:
         """
         Iterate over premaximal patterns.
 
@@ -669,8 +725,9 @@ class PatternStructure:
             depth_first: bool = True,
             return_objects_as_bitarrays: bool = False,
         ) -> Union[
-        Iterator[tuple[PatternType, bitarray]], 
-        Generator[tuple[PatternType, bitarray], bool, None]]:
+        Iterator[tuple[Pattern, bitarray]],
+        Generator[tuple[Pattern, bitarray], bool, None]
+    ]:
         """
         Iterate through all patterns based on selected criteria.
 
@@ -729,13 +786,13 @@ class PatternStructure:
 
     def iter_keys(
             self,
-            patterns: Union[PatternType, Iterable[PatternType]] = None,
+            patterns: Union[Pattern, Iterable[Pattern]] = None,
             max_length: int = None,
             min_support: Union[int, float] = 1,
             use_tqdm: bool = False
     ) -> Union[
-            Iterator[PatternType], 
-            Iterator[tuple[PatternType, PatternType]]]:
+            Iterator[Pattern],
+            Iterator[tuple[Pattern, Pattern]]]:
         """
         Iterate over the keys that describe given patterns.
 
@@ -791,7 +848,7 @@ class PatternStructure:
 
             return key_intent_iterator(keys_iterator)
 
-        is_single_pattern = isinstance(patterns, self.PatternType)
+        is_single_pattern = isinstance(patterns, Pattern)
         patterns = [patterns] if is_single_pattern else patterns
         patterns_extents = [(pattern, self.extent(pattern, return_bitarray=True)) for pattern in patterns]
 
@@ -1015,7 +1072,7 @@ class PatternStructure:
             algorithm: Literal['CloseByOne object-wise', 'gSofia', 'Talky-GI'] = None,
             reduce_conclusions: bool = False,
             use_tqdm: bool = False,
-        ) -> dict[PatternType, PatternType]:
+        ) -> dict[Pattern, Pattern]:
         """
         Mine implications from the pattern structure using a selected basis.
 
@@ -1110,7 +1167,7 @@ class PatternStructure:
             return dict(tqdm(pattern_pintents_iterator, desc='Iter pattern p.intents', disable=not use_tqdm))
 
         else:
-            concepts: list[tuple[fbarray, PatternStructure.PatternType]] = self.mine_concepts(
+            concepts: list[tuple[fbarray, Pattern]] = self.mine_concepts(
                 min_support=min_support, min_delta_stability=min_delta_stability,
                 algorithm=algorithm, return_objects_as_bitarrays=True, use_tqdm=use_tqdm
             )
@@ -1129,12 +1186,12 @@ class PatternStructure:
 
     def mine_implications_from_premises(
             self,
-            premises: Iterable[PatternType],
+            premises: Iterable[Pattern],
             pseudo_close_premises: bool = False, reduce_conclusions: bool = False,
             use_tqdm: bool = False
         ) -> Union[
-            dict[PatternType, PatternType], 
-            OrderedDict[PatternType, PatternType]]:
+            dict[Pattern, Pattern],
+            OrderedDict[Pattern, Pattern]]:
         """
         Construct implications from a set of given premises.
 
@@ -1198,12 +1255,12 @@ class PatternStructure:
         return pseudo_closed_basis
 
     def next_patterns(
-            self, pattern: PatternType,
+            self, pattern: Pattern,
             return_extents: bool = False, return_objects_as_bitarrays: bool = False,
         ) -> Union[
-            set[PatternType],
-            dict[PatternType, set[str]], 
-            dict[PatternType, fbarray]]:
+            set[Pattern],
+            dict[Pattern, set[str]],
+            dict[Pattern, fbarray]]:
         """
         Compute the immediate successor patterns of a given pattern.
 
@@ -1383,7 +1440,7 @@ class PatternStructure:
         """Return the shape of the Pattern Structure, i.e. the number of objects x the number of atomic patterns"""
         return len(self._object_names), len(self._atomic_patterns) if self._atomic_patterns is not None else None
 
-    def filter_minimal(self, patterns: set[PatternType]) -> set[PatternType]:
+    def filter_minimal(self, patterns: set[Pattern]) -> set[Pattern]:
         """Return only the smallest (the least precise) `patterns`. Use extents to optimise the filtering."""
         extents = {p: self.extent(p, return_bitarray=True) for p in patterns}
         patterns = sorted(patterns, key=lambda pattern: extents[pattern].count(), reverse=True)
@@ -1395,7 +1452,7 @@ class PatternStructure:
             i += 1
         return set(patterns)
 
-    def filter_maximal(self, patterns: set[PatternType]) -> set[PatternType]:
+    def filter_maximal(self, patterns: set[Pattern]) -> set[Pattern]:
         """Return only the greatest (the most precise) `patterns`. Use extents to optimise the filtering."""
         extents = {p: self.extent(p, return_bitarray=True) for p in patterns}
         patterns = sorted(patterns, key=lambda pattern: extents[pattern].count())

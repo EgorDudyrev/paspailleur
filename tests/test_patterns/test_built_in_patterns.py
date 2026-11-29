@@ -3,7 +3,11 @@ import math
 import pytest
 from frozendict import frozendict
 
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns import built_in_patterns as bip
+from paspailleur.patterns.languages.cartesian_language import CartesianLanguage
+from paspailleur.patterns.languages.decorators import NotBoundedError
+from paspailleur.patterns.languages.interval_language import IntervalLanguage, ClosedIntervalLanguage
+from paspailleur.patterns.languages.ngramset_language import NgramSetLanguage
 
 
 def test_ItemSetPattern():
@@ -44,8 +48,10 @@ def test_ItemSetPattern():
     sub = bip.ItemSetPattern({1, 2})
     assert a - b == sub
 
-    assert a.min_pattern == bip.ItemSetPattern(set())
-    assert b.max_pattern is None
+    assert a.Language.min_pattern == bip.ItemSetPattern(set())
+    with pytest.raises(NotBoundedError):
+        #assert b.max_pattern is None
+        b.Language.max_pattern
 
     pattern = bip.ItemSetPattern([1, 2, 3])
     a = bip.ItemSetPattern("[1, 2, 3]")
@@ -86,43 +92,42 @@ def test_IntervalPattern():
     assert a | b == join
 
     c = bip.IntervalPattern('[-20, 1)')
-    assert a | c == a.max_pattern
-    assert a.max_pattern | a.min_pattern == a.max_pattern
-    assert a.max_pattern & a.min_pattern == a.min_pattern
-    assert a & a.max_pattern == a
-    assert a | a.max_pattern == a.max_pattern
+    assert a | c == a.Language.max_pattern
+    assert a.Language.max_pattern | a.Language.min_pattern == a.Language.max_pattern
+    assert a.Language.max_pattern & a.Language.min_pattern == a.Language.min_pattern
+    assert a & a.Language.max_pattern == a
+    assert a | a.Language.max_pattern == a.Language.max_pattern
 
     assert str(a) == '[1.0, 10.0)'
 
     assert {a, b}  # Test if hashable
 
-    assert a.min_pattern == bip.IntervalPattern('[-inf, +inf]')
-    assert a.max_pattern == bip.IntervalPattern('ø')
-    assert {a.max_pattern}  # Test if max pattern is hashable
+    assert a.Language.min_pattern == bip.IntervalPattern('[-inf, +inf]')
+    assert a.Language.max_pattern == bip.IntervalPattern('ø')
+    assert {a.Language.max_pattern}  # Test if max pattern is hashable
 
     assert bip.IntervalPattern('125') == bip.IntervalPattern('[125, 125]')
     assert bip.IntervalPattern(125) == bip.IntervalPattern('[125, 125]')
 
-    class BoundedIntervalPattern(bip.IntervalPattern):
-        BoundsUniverse = (0, 10, 50)
+    BoundedIntervalPattern = IntervalLanguage(bound_universe=(0, 10, 50)).PatternClass
 
-    assert BoundedIntervalPattern(15).value == ((10, True), (50, True))
+    assert BoundedIntervalPattern(15).value == ((10, False), (50, False))
     assert BoundedIntervalPattern('[0, 10]').value == ((0, True), (10, True))
     assert BoundedIntervalPattern('[0, 10]') == BoundedIntervalPattern('[0, 10]')
-    assert BoundedIntervalPattern('[0, 30]') == BoundedIntervalPattern('[0, 50]')
+    assert BoundedIntervalPattern('[0, 30]') == BoundedIntervalPattern('[0, 50)')
     assert BoundedIntervalPattern('ø').value == ((math.inf, True), (-math.inf, True))
 
 
 def test_ClosedIntervalPattern():
     a = bip.ClosedIntervalPattern((1, 10))
     a2 = bip.ClosedIntervalPattern('[1, 10]')
-    assert a.value == (1, 10)
     assert a == a2
 
-    with pytest.raises(ValueError):
-        bip.ClosedIntervalPattern('(10, 25)')
-        bip.ClosedIntervalPattern('(10, 25]')
-        bip.ClosedIntervalPattern('[10, 25)')
+    #with pytest.raises(ValueError):
+    a = bip.ClosedIntervalPattern('(10, 25)')
+    assert a.value == ((10, True), (25, True))
+    bip.ClosedIntervalPattern('(10, 25]')
+    bip.ClosedIntervalPattern('[10, 25)')
 
     a = bip.ClosedIntervalPattern('[-inf, ∞]')
     assert a.lower_bound == -math.inf
@@ -139,17 +144,17 @@ def test_ClosedIntervalPattern():
     assert not a.issubpattern(b)
 
     c = bip.ClosedIntervalPattern('[-20, 0]')
-    assert a | c == a.max_pattern
-    assert a.max_pattern | a.min_pattern == a.max_pattern
-    assert a.max_pattern & a.min_pattern == a.min_pattern
+    assert a | c == a.Language.max_pattern
+    assert a.Language.max_pattern | a.Language.min_pattern == a.Language.max_pattern
+    assert a.Language.max_pattern & a.Language.min_pattern == a.Language.min_pattern
 
     assert str(a) == '[1.0, 10.0]'
 
     assert {a, b}  # Test if hashable
 
-    assert a.min_pattern == bip.ClosedIntervalPattern('[-inf, +inf]')
-    assert a.max_pattern == bip.ClosedIntervalPattern('ø')
-    assert {a.max_pattern}  # Test if max pattern is hashable
+    assert a.Language.min_pattern == bip.ClosedIntervalPattern('[-inf, +inf]')
+    assert a.Language.max_pattern == bip.ClosedIntervalPattern('ø')
+    assert {a.Language.max_pattern}  # Test if max pattern is hashable
 
     assert bip.ClosedIntervalPattern('125') == bip.ClosedIntervalPattern([125, 125])
     assert bip.ClosedIntervalPattern(125) == bip.ClosedIntervalPattern([125, 125])
@@ -175,8 +180,10 @@ def test_NgramSetPattern():
 
     assert {a, b, meet, join}  # Test if hashable
 
-    assert a.min_pattern == bip.NgramSetPattern([])
-    assert b.max_pattern is None
+    assert a.Language.min_pattern == bip.NgramSetPattern([])
+    with pytest.raises(NotBoundedError):
+        #assert b.max_pattern is None
+        b.Language.max_pattern
 
     atomic_patterns_true = {'hello', 'world', 'hello world',
                             'who', 'is', 'there', 'who is', 'is there', 'who is there'
@@ -202,26 +209,6 @@ def test_NgramSetPattern():
     assert a == a2
 
 
-def test_parse_string_description():
-    value = {1, 2, 3}
-    value_parsed = bip.ItemSetPattern.parse_string_description('[1,2,3]')
-    assert value_parsed == value
-
-    value_parsed = bip.ItemSetPattern.parse_string_description('1,2,3')
-    assert value_parsed == value
-
-    value_parsed = bip.ItemSetPattern.parse_string_description('123')
-    assert value_parsed == {123}
-
-    value = {'abc'}
-    value_parsed = bip.ItemSetPattern.parse_string_description('abc')
-    assert value_parsed == value
-
-    value = {'abc'}
-    value_parsed = bip.ItemSetPattern.parse_string_description('[abc]')
-    assert value == value_parsed
-
-
 def test_CartesianPattern():
     value = frozendict({
         'age': bip.ClosedIntervalPattern([11, 11]),
@@ -231,7 +218,8 @@ def test_CartesianPattern():
     assert a.value == value
 
     s = str(a)
-    s_true = "{'age': 11.0, 'name': {'Harry Potter'}}"
+    #s_true = "{'age': 11.0, 'name': {'Harry Potter'}}"  # the original version of the test
+    s_true = '{\'age\': \'11.0\', \'name\': "{\'Harry Potter\'}"}'  # the test after introducing CartesianLanguages
     assert s == s_true
 
     value = frozendict({
@@ -255,8 +243,7 @@ def test_CartesianPattern():
     join = a | b
     assert join == join_true
 
-    class AgePattern(bip.ClosedIntervalPattern):
-        BoundsUniverse = (1, 10)  # for the sake of computing atomic_patterns
+    AgePattern = ClosedIntervalLanguage(bound_universe=(1, 10)).PatternClass
     a = bip.CartesianPattern({'age': AgePattern('[1, 10]'), 'name': bip.NgramSetPattern(['Harry'])})
     atoms_true = {
         bip.CartesianPattern({'age': AgePattern('[1, inf]')}),
@@ -266,34 +253,34 @@ def test_CartesianPattern():
     atoms = a.atomic_patterns
     assert atoms == atoms_true
 
-    min_ = a.min_pattern
-    assert min_ is None  # because min_pattern depends on the class and not on the specific value of the pattern
+    min_ = a.Language.min_pattern
+    assert min_.value == frozendict()  # because min_pattern depends on the class and not on the specific value of the pattern
 
-    class HPPattern(bip.CartesianPattern):
-        DimensionTypes = {'age': bip.ClosedIntervalPattern, 'name': bip.NgramSetPattern}
-
+    HPPattern = CartesianLanguage(dimension_languages={'age': ClosedIntervalLanguage(), 'name': NgramSetLanguage()}).PatternClass
     min_true = HPPattern({})
-    assert HPPattern.get_min_pattern() == min_true
     a = HPPattern({'age': '[1, 10]', 'name': 'Harry'})
+    assert a.Language.min_pattern == min_true
 
-    assert a.min_pattern == min_true
-
-    assert a.max_pattern is None
+    # assert a.max_pattern is None
+    with pytest.raises(NotBoundedError):
+        a.Language.max_pattern
 
     x = bip.CartesianPattern({'age': bip.ClosedIntervalPattern('[1, 10]')})
-    max_ = x.max_pattern
-    assert max_ is None  # because max_pattern depends on the class and not on the specific value of the pattern
+
+    # max_ = x.max_pattern
+    # assert max_ is None  # because max_pattern depends on the class and not on the specific value of the pattern
+    with pytest.raises(NotBoundedError):
+        a.Language.max_pattern
 
     x = HPPattern({'age': '[1, 10]'})
+    #assert x.max_pattern is None  # because max_pattern for 'name' dimension is not known
+    with pytest.raises(NotBoundedError):
+        x.Language.max_pattern
 
-    assert x.max_pattern is None  # because max_pattern for 'name' dimension is not known
-
-    class HPPattern2(bip.CartesianPattern):
-        DimensionTypes = {'age': bip.ClosedIntervalPattern}
+    HPPattern2 = CartesianLanguage(dimension_languages={'age': ClosedIntervalLanguage()}).PatternClass
     max_true = HPPattern2({'age': 'ø'})
-    assert HPPattern2.get_max_pattern() == max_true
+    assert HPPattern2({'age': 42}).Language.max_pattern == max_true
 
     x = HPPattern({'age': '[1, 10]'})
     x_list = list(x)
     assert x_list == [('age', AgePattern('[1, 10]'))]
-

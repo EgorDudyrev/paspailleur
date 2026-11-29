@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath('..'))
 project = 'Paspailleur'
 copyright = '2025, SmartFCA/LORIA'
 author = 'Egor Dudyrev'
-release = '0.1'
+release = '0.2.0'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

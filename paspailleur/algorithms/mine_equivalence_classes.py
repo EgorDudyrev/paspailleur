@@ -5,13 +5,13 @@ from collections import OrderedDict, deque
 
 from caspailleur import inverse_order
 from tqdm.auto import tqdm
-from typing import Iterator, Generator, Collection, Iterable, Optional, Union
+from typing import Iterator, Generator, Collection, Iterable, Optional, Union, Callable
 from bitarray import bitarray, frozenbitarray as fbarray
 from bitarray.util import zeros as bazeros, subset as basubset, count_and
 
 from paspailleur.algorithms import base_functions as bfuncs
 from paspailleur.algorithms.base_functions import iterate_antichains
-from paspailleur.pattern_structures.pattern import Pattern
+from paspailleur.patterns.pattern import Pattern
 
 
 # TODO: Rewrite Lindig algorithm with the new Pattern Structure architecture
@@ -241,9 +241,8 @@ def iter_all_patterns_ascending(
     atomic_patterns = list(atomic_patterns_extents)
     first_pattern = atomic_patterns[0]
     total_extent = atomic_patterns_extents[first_pattern] | ~atomic_patterns_extents[first_pattern]
-    meet_func, join_func = first_pattern.__class__.__and__, first_pattern.__class__.__or__
+    join_func: Callable[[*tuple[Pattern]], Pattern] = first_pattern.Language.join
 
-    min_pattern = reduce(meet_func, atomic_patterns) if first_pattern.min_pattern is None else first_pattern.min_pattern
     if controlled_iteration:
         yield  # for initialisation
 
@@ -261,7 +260,7 @@ def iter_all_patterns_ascending(
         if extent.count() < min_support:
             continue
 
-        new_pattern = reduce(join_func, (atomic_patterns[i] for i in proto_closure.search(True)), min_pattern)
+        new_pattern = join_func(*(atomic_patterns[i] for i in proto_closure.search(True)))
         has_atoms_not_in_lex_order = (pattern_to_add != -1) and any(
             atomic_patterns[i] <= new_pattern
             for i in involved_patterns.search(False, 0, pattern_to_add)
@@ -492,7 +491,7 @@ def iter_keys_of_pattern(
     # second condition implies the first one. But the first one is easier to test
     atoms_to_iterate = [atom for atom in atomic_patterns if atom <= pattern]
     if not atoms_to_iterate:
-        yield pattern.min_pattern if pattern.min_pattern is not None else pattern
+        yield pattern.Language.min_pattern
         return
 
     extent = reduce(fbarray.__and__, (atomic_patterns[atom] for atom in atoms_to_iterate))
@@ -734,7 +733,7 @@ def iter_keys_of_patterns_via_atoms(
                 continue
 
             found_closures[pattern_i].append(ac_closure)
-            key = reduce(pattern.__class__.__or__, (subatoms[i] for i in antichain), pattern.min_pattern)
+            key = pattern.Language.join(*(subatoms[i] for i in antichain))
             yield key, pattern_i
 
         refine_antichain = superpatterns.count() > len(same_extent_patterns)

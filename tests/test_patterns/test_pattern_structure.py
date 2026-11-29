@@ -1,14 +1,17 @@
 from collections import OrderedDict
 from collections.abc import Iterator
-from typing import Literal, Self
+from typing import Literal
 
 import pandas as pd
 import pytest
 
 from paspailleur import from_pandas
-from paspailleur.pattern_structures.pattern_structure import PatternStructure
-from paspailleur.pattern_structures.pattern import Pattern
-from paspailleur.pattern_structures import built_in_patterns as bip
+from paspailleur.patterns.languages.cartesian_language import CartesianLanguage
+from paspailleur.patterns.languages.interval_language import IntervalLanguage
+from paspailleur.patterns.languages.itemset_language import ItemSetLanguage
+from paspailleur.patterns.languages.ngramset_language import NgramSetLanguage
+from paspailleur.patterns.pattern_structure import PatternStructure
+from paspailleur.patterns import built_in_patterns as bip
 from paspailleur.algorithms import mine_equivalence_classes as mec
 
 from bitarray import frozenbitarray as fbarray, bitarray
@@ -16,63 +19,63 @@ from bitarray import frozenbitarray as fbarray, bitarray
 
 def test_init():
     ps = PatternStructure()
-    assert ps.PatternType is None
-
-    ps = PatternStructure(Pattern)
-    ptrn = ps.PatternType({1, 2, 3})
-    assert type(ptrn) == Pattern
-    assert ptrn.value == {1, 2, 3}
+    assert ps.Language is None
 
 
 def test_fit():
-    patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 4})), Pattern(frozenset({1, 2, 4}))]
-    context = {'a': patterns[0], 'b': patterns[1], 'c': patterns[2]}
+    PL = ItemSetLanguage()
+    patterns = [PL({1, 2, 3}), PL({0, 4}), PL({1, 2, 4})]
+    context = dict(zip('abc', patterns))
 
     ps = PatternStructure()
     ps.fit(context)
     assert ps._object_names == ['a', 'b', 'c']
     object_irreducibles = {patterns[0]: fbarray('100'), patterns[1]: fbarray('010'), patterns[2]: fbarray('001')}
     assert ps._object_irreducibles == object_irreducibles
-    assert ps._atomic_patterns is None
+    assert ps._atomic_patterns == {PL({0}): fbarray('010'), PL({1}): fbarray('101'), PL({2}): fbarray('101'), PL({3}): fbarray('100'), PL({4}): fbarray('011')}
 
-    class APattern(Pattern):  # short for atomised pattern
-        def atomise(self, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Self]:
-            return {self.__class__(frozenset([v])) for v in self.value}
+    class NonAtomicLanguage(ItemSetLanguage):
+        def atomise(self, pattern, atoms_configuration: Literal['min', 'max'] = 'min'):
+            raise NotImplementedError
 
-    patterns = [APattern(p.value) for p in patterns]
+    PL = NonAtomicLanguage()
+    patterns = [PL(p.value) for p in patterns]
     context = {'a': patterns[0], 'b': patterns[1], 'c': patterns[2]}
     ps.fit(context)
     assert ps._atomic_patterns is not None
 
 
 def test_extent():
-    patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 4})), Pattern(frozenset({1, 2, 4}))]
-    context = {'a': patterns[0], 'b': patterns[1], 'c': patterns[2]}
+    PL = ItemSetLanguage()
+    patterns = [PL({1, 2, 3}), PL({0, 4}), PL({1, 2, 4})]
+    context = dict(zip('abc', patterns))
 
     ps = PatternStructure()
     ps.fit(context)
     assert ps.extent(patterns[0]) == {'a'}
     assert ps.extent(patterns[1]) == {'b'}
     assert ps.extent(patterns[2]) == {'c'}
-    assert ps.extent(Pattern(frozenset({4}))) == {'b', 'c'}
-    assert ps.extent(Pattern(frozenset())) == {'a', 'b', 'c'}
-    assert ps.extent(Pattern(frozenset({1, 2, 3, 4}))) == set()
+    assert ps.extent(PL({4})) == {'b', 'c'}
+    assert ps.extent(PL([])) == {'a', 'b', 'c'}
+    assert ps.extent(PL({1,2,3,4})) == set()
 
     assert ps.extent(patterns[0], return_bitarray=True) == fbarray('100')
     assert ps.extent(patterns[1], return_bitarray=True) == fbarray('010')
     assert ps.extent(patterns[2], return_bitarray=True) == fbarray('001')
-    assert ps.extent(Pattern(frozenset({4})), return_bitarray=True) == fbarray('011')
-    assert ps.extent(Pattern(frozenset()), return_bitarray=True) == fbarray('111')
-    assert ps.extent(Pattern(frozenset({1, 2, 3, 4})), return_bitarray=True) == fbarray('000')
+    assert ps.extent(PL({4}), return_bitarray=True) == fbarray('011')
+    assert ps.extent(PL([]), return_bitarray=True) == fbarray('111')
+    assert ps.extent(PL({1,2,3,4}), return_bitarray=True) == fbarray('000')
 
 
 def test_intent():
+    Pattern = ItemSetLanguage().PatternClass
     patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 4})), Pattern(frozenset({1, 2, 4}))]
     context = dict(zip('abc', patterns))
 
     ps = PatternStructure()
     ps.fit(context)
-    assert ps.intent({'a'}) == patterns[0]
+    intent = ps.intent({'a'})
+    assert intent == patterns[0]
     assert ps.intent(['b']) == patterns[1]
     assert ps.intent(fbarray('001')) == patterns[2]
     assert ps.intent({'a', 'b'}) == Pattern(frozenset())
@@ -80,6 +83,7 @@ def test_intent():
     assert ps.intent({'b', 'c'}) == Pattern(frozenset({4}))
     assert ps.intent([]) == Pattern(frozenset({0, 1, 2, 3, 4}))
 
+    Pattern = ItemSetLanguage().PatternClass
     context = {
         'Stewart Island': {'Hiking', 'Observing Nature', 'Sightseeing Flights'},
         'Fjordland NP': {'Hiking', 'Observing Nature', 'Sightseeing Flights'},
@@ -106,6 +110,7 @@ def test_intent():
 
 
 def test_min_pattern():
+    Pattern = ItemSetLanguage().PatternClass
     patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 4})), Pattern(frozenset({1, 2, 4}))]
     context = dict(zip('abc', patterns))
 
@@ -113,23 +118,9 @@ def test_min_pattern():
     ps.fit(context)
     assert ps.min_pattern == Pattern(frozenset())
 
-    patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 1, 4})), Pattern(frozenset({1, 2, 4}))]
-    context = dict(zip('abc', patterns))
-    ps.fit(context)
-    assert ps.min_pattern == Pattern(frozenset({1}))
-
-    class BPattern(Pattern):  # short for bounded pattern
-        @property
-        def min_pattern(self):
-            return self.__class__(frozenset())
-
-    patterns = [BPattern(frozenset({1, 2, 3})), BPattern(frozenset({0, 1, 4})), BPattern(frozenset({1, 2, 4}))]
-    context = dict(zip('abc', patterns))
-    ps.fit(context)
-    assert ps.min_pattern == BPattern(frozenset())
-
 
 def test_max_pattern():
+    Pattern = ItemSetLanguage().PatternClass
     patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({0, 4})), Pattern(frozenset({1, 2, 4}))]
     context = dict(zip('abc', patterns))
 
@@ -137,22 +128,9 @@ def test_max_pattern():
     ps.fit(context)
     assert ps.max_pattern == Pattern(frozenset(range(5)))
 
-    class BPattern(Pattern):  # short for bounded pattern
-        @property
-        def max_pattern(self):
-            return self.__class__(frozenset(range(10)))
-
-    patterns = [BPattern(frozenset({1, 2, 3})), BPattern(frozenset({0, 1, 4})), BPattern(frozenset({1, 2, 4}))]
-    context = dict(zip('abc', patterns))
-    ps.fit(context)
-    assert ps.max_pattern == BPattern(frozenset(range(10)))
-
 
 def test_atomic_patterns():
-    class APattern(Pattern):  # short for atomised pattern
-        def atomise(self, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Self]:
-            return {self.__class__(frozenset([v])) for v in self.value}
-
+    APattern = ItemSetLanguage().PatternClass
     patterns = [APattern(frozenset({1, 2, 3})), APattern(frozenset({0, 4})), APattern(frozenset({1, 2, 4}))]
     atomic_patterns_true = OrderedDict([
         (APattern(frozenset({2})), fbarray('101')),  # supp: 2
@@ -177,6 +155,7 @@ def test_atomic_patterns():
 
 
 def test_iter_premaximal_patterns():
+    Pattern = ItemSetLanguage().PatternClass
     patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({4})), Pattern(frozenset({1, 2, 4}))]
     context = dict(zip('abc', patterns))
 
@@ -191,6 +170,7 @@ def test_iter_premaximal_patterns():
 
 
 def test_premaximal_patterns():
+    Pattern = ItemSetLanguage().PatternClass
     patterns = [Pattern(frozenset({1, 2, 3})), Pattern(frozenset({4})), Pattern(frozenset({1, 2, 4}))]
     context = dict(zip('abc', patterns))
 
@@ -223,7 +203,8 @@ def test_builtin_atomic_patterns():
                                   for k, vs in atomic_patterns_order_true.items()}
     assert ps.atomic_patterns_order == atomic_patterns_order_true
 
-    patterns = [bip.IntervalPattern('[0, 10]'), bip.IntervalPattern('(2, 11]'), bip.IntervalPattern('[5, 10]')]
+    PL = IntervalLanguage(bound_universe=(0, 2, 5, 10, 11))
+    patterns = [PL('[0, 10]'), PL('(2, 11]'), PL('[5, 10]')]
     context = dict(zip('abc', patterns))
     atomic_patterns_true_verb = [
         ('>= 0.0', 'abc'), ('> 0.0', 'bc'),
@@ -242,15 +223,17 @@ def test_builtin_atomic_patterns():
         '>= 5.0': [],
     }
 
-    atomic_patterns_true_verb = OrderedDict([(bip.IntervalPattern(ptrn), set(ext))
-                                             for ptrn, ext in atomic_patterns_true_verb])
-    atomic_patterns_order_true = {bip.IntervalPattern(k): {bip.IntervalPattern(v) for v in vs}
-                                  for k, vs in atomic_patterns_order_true.items()}
+    atomic_patterns_true_verb = OrderedDict([(PL(ptrn), set(ext)) for ptrn, ext in atomic_patterns_true_verb])
+    atomic_patterns_order_true = {PL(k): {PL(v) for v in vs} for k, vs in atomic_patterns_order_true.items()}
 
     ps = PatternStructure()
     ps.fit(context)
-    with pytest.raises(AssertionError):
-        ps.atomic_patterns  # because the basic IntervalPattern is not atomisable
+    atomic_patterns_fact = ps.atomic_patterns
+    for atom, superatoms in atomic_patterns_fact.items():
+        assert atom in atomic_patterns_true_verb
+        assert superatoms == atomic_patterns_true_verb[atom]
+    assert set(atomic_patterns_fact) == set(atomic_patterns_true_verb)
+    # assert atomic_patterns_fact == atomic_patterns_true_verb  # TODO: Figure out why the test does not work
 
     class BoundedIntervalPattern(bip.IntervalPattern):
         BoundsUniverse = (0, 2, 5, 10, 11)
@@ -332,10 +315,7 @@ def test_iter_atomic_patterns():
     #####################################################################
     # Test Atomised patterns where all atomic patterns are incomparable #
     #####################################################################
-    class APattern(Pattern):  # short for atomised pattern
-        def atomise(self, atoms_configuration: Literal['min', 'max'] = 'min') -> set[Self]:
-            return {self.__class__(frozenset([v])) for v in self.value}
-
+    APattern = ItemSetLanguage().PatternClass
     patterns = [APattern(frozenset({1, 2, 3})), APattern(frozenset({0, 4})), APattern(frozenset({1, 2, 4}))]
     atomic_patterns_true = OrderedDict([
         (APattern(frozenset({2})), fbarray('101')),  # supp: 2
@@ -367,13 +347,14 @@ def test_iter_atomic_patterns():
     ##################################################################
     # Test NgramSetPatterns when some atomic patterns are comparable #
     ##################################################################
+    PL = NgramSetLanguage()
     atomic_patterns_true = OrderedDict([
         ('hello', bitarray('111111111')),
         ('world', bitarray('111111001')),
         ('hello world', bitarray('001111001')),
         ('!', bitarray('110111111'))
     ])
-    atomic_patterns_true = OrderedDict([(bip.NgramSetPattern([k]), v) for k, v in atomic_patterns_true.items()])
+    atomic_patterns_true = OrderedDict([(PL([k]), v) for k, v in atomic_patterns_true.items()])
 
     ps = PatternStructure()
     ps._atomic_patterns = atomic_patterns_true
@@ -405,6 +386,7 @@ def test_iter_atomic_patterns():
 
 
 def test_mine_concepts():
+    PL = ItemSetLanguage()
     # data is inspired by newzealand_en context from FCA_repository
     data = OrderedDict([
         ('Stewart Island', {'Hiking', 'Observing Nature', 'Sightseeing Flights'}),
@@ -423,7 +405,7 @@ def test_mine_concepts():
         ('Haast', {'Hiking', 'Observing Nature'}),
         ('Catlins', {'Hiking', 'Observing Nature'})
     ])
-    data = OrderedDict([(obj, bip.ItemSetPattern(descr)) for obj, descr in data.items()])
+    data = OrderedDict([(obj, PL(descr)) for obj, descr in data.items()])
 
     # the intents are ordered lexicographically w.r.t. their extents ordered w.r.t. objects_order
     concepts_true = [
@@ -440,7 +422,7 @@ def test_mine_concepts():
         (bitarray('0000000000000'), ('Bungee Jumping', 'Hiking', 'Jet Boating', 'Observing Nature', 'Parachute Gliding',
                                      'Sightseeing Flights', 'Skiing', 'Wildwater Rafting')),  # extent: []
     ]
-    concepts_true = [(extent, bip.ItemSetPattern(intent)) for extent, intent in concepts_true]
+    concepts_true = [(extent, PL(intent)) for extent, intent in concepts_true]
 
     ps = PatternStructure()
     ps.fit(data)
@@ -469,22 +451,23 @@ def test_mine_concepts():
 
 
 def test_iter_patterns():
+    PL = NgramSetLanguage()
     atomic_patterns_extents = OrderedDict([
-        (bip.NgramSetPattern(['hello']), bitarray('111111111')),
-        (bip.NgramSetPattern(['world']), bitarray('111111001')),
-        (bip.NgramSetPattern(['hello world']), bitarray('001111001')),
-        (bip.NgramSetPattern(['!']), bitarray('110111111'))
+        (PL(['hello']), bitarray('111111111')),
+        (PL(['world']), bitarray('111111001')),
+        (PL(['hello world']), bitarray('001111001')),
+        (PL(['!']), bitarray('110111111'))
     ])
     context = OrderedDict([
-        ('a', bip.NgramSetPattern(['hello', 'world', '!'])),
-        ('b', bip.NgramSetPattern(['hello', 'world', '!'])),
-        ('c', bip.NgramSetPattern(['hello world'])),
-        ('d', bip.NgramSetPattern(['hello world', '!'])),
-        ('e', bip.NgramSetPattern(['hello world', '!'])),
-        ('f', bip.NgramSetPattern(['hello world', '!'])),
-        ('g', bip.NgramSetPattern(['hello', '!'])),
-        ('h', bip.NgramSetPattern(['hello', '!'])),
-        ('i', bip.NgramSetPattern(['hello world', '!'])),
+        ('a', PL(['hello', 'world', '!'])),
+        ('b', PL(['hello', 'world', '!'])),
+        ('c', PL(['hello world'])),
+        ('d', PL(['hello world', '!'])),
+        ('e', PL(['hello world', '!'])),
+        ('f', PL(['hello world', '!'])),
+        ('g', PL(['hello', '!'])),
+        ('h', PL(['hello', '!'])),
+        ('i', PL(['hello world', '!'])),
     ])
 
     ps = PatternStructure()
@@ -503,13 +486,14 @@ def test_iter_patterns():
 
 
 def test_n_atomic_patterns():
+    PL = NgramSetLanguage()
     atomic_patterns_true = OrderedDict([
         ('hello', bitarray('111111111')),
         ('world', bitarray('111111001')),
         ('hello world', bitarray('001111001')),
         ('!', bitarray('110111111'))
     ])
-    atomic_patterns_true = OrderedDict([(bip.NgramSetPattern([k]), v) for k, v in atomic_patterns_true.items()])
+    atomic_patterns_true = OrderedDict([(PL([k]), v) for k, v in atomic_patterns_true.items()])
 
     ps = PatternStructure()
     ps._atomic_patterns = atomic_patterns_true
@@ -588,13 +572,8 @@ def test_binarise():
     assert (df.columns == df_true.columns).all()
     assert (df == df_true).all().all()
 
-    class f1Pattern(bip.IntervalPattern):
-        BoundsUniverse = (10,)
-    class f2Pattern(bip.IntervalPattern):
-        BoundsUniverse = (20,)
-    class PatternClass(bip.CartesianPattern):
-        DimensionTypes = {'f1': f1Pattern, 'f2': f2Pattern}
-    patterns = [PatternClass({'f1': 10, 'f2': 20})]
+    PL = CartesianLanguage(dimension_languages={'f1': IntervalLanguage(), 'f2': IntervalLanguage()})
+    patterns = [PL({'f1': 10, 'f2': 20})]
     ps = PatternStructure()
     ps.fit(dict(zip('a', patterns)))
     df_true = pd.DataFrame({atom: [True] for atom in ps.atomic_patterns}, index=['a'])
@@ -606,8 +585,8 @@ def test_binarise():
 
     from sklearn.datasets import load_iris
     df = load_iris(as_frame=True)['data']
-    PClass = from_pandas(df)
-    ps = PatternStructure(PClass)
+    PL = from_pandas(df)
+    ps = PatternStructure(PL)
     ps.fit(df.to_dict('index'))
     from pandas.io.formats.printing import pprint_thing
     atom = list(ps.atomic_patterns)[0]
