@@ -1,5 +1,5 @@
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Generator
 from copy import deepcopy
 from functools import reduce
 from typing import Literal, Union
@@ -145,10 +145,30 @@ class CartesianLanguage(PatternLanguage):
             for dimname, dimpattern in p.value.items():
                 patterns_per_dimension[dimname].append(dimpattern)
         for dimname, dimlang in dimlangs.items():
-            dimlang.fit(dict(enumerate(patterns_per_dimension[dimname])))
+            if not dimlang.bounded:
+                dimlang.fit(dict(enumerate(patterns_per_dimension[dimname])))
 
         self.dimension_languages = dimlangs
         return self
+
+    @require_bounds
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[tuple[Pattern, set[Pattern]], bool, None]:
+        for dimname, dimlanguage in self.dimension_languages.items():
+            dimgenerator = dimlanguage.atomic_patterns_generator(controlled=controlled)
+            if not controlled:
+                for atom, subatoms in dimgenerator:
+                    yield self.PatternClass({dimname: atom}), {self.PatternClass({dimname: subatom}) for subatom in subatoms}
+                continue
+
+            # if controlled
+            atom, subatoms = next(dimgenerator)  # initialise the generator
+            try:
+                while True:
+                    to_continue = yield self.PatternClass({dimname: atom}), {self.PatternClass({dimname: subatom}) for subatom in subatoms}
+                    atom, subatoms = dimgenerator.send(to_continue)
+            except StopIteration:
+                continue
+
 
     #########################
     # Creation of a Pattern #

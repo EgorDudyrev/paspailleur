@@ -1,11 +1,11 @@
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Generator
 from numbers import Number
 from typing import Optional, Literal
 
 from matplotlib import pyplot as plt
 
-from paspailleur.patterns.languages.decorators import pattern_property, pattern_method, NotBoundedError
+from paspailleur.patterns.languages.decorators import pattern_property, pattern_method, NotBoundedError, require_bounds
 from paspailleur.patterns.languages.pattern_language import PatternLanguage, Pattern
 from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.plotters import plot_interval_bar
@@ -65,6 +65,37 @@ class IntervalLanguage(PatternLanguage):
             bounds.extend([self.lower_bound(pattern), self.upper_bound(pattern)])
         self.bound_universe = bounds
         return self
+
+    @require_bounds
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[tuple[Pattern, set[Pattern]], bool, None]:
+        sorted_bounds = sorted(self.bound_universe)
+
+        subatoms = set()
+        for bound in sorted_bounds:
+            atom = self.PatternClass(f'>= {bound}')
+            to_continue = yield atom, subatoms
+            subatoms = {atom}
+
+            if controlled and to_continue is False: break
+
+            if self.allow_open_bounds:
+                atom = self.PatternClass(f'> {bound}')
+                to_continue = yield atom, subatoms
+                subatoms = {atom}
+                if controlled and to_continue is False: break
+
+        subatoms = set()
+        for bound in sorted(self.bound_universe)[::-1]:
+            atom = self.PatternClass(f'<= {bound}')
+            to_continue = yield atom, subatoms
+            subatoms = {atom}
+            if controlled and to_continue is False: break
+
+            if self.allow_open_bounds:
+                atom = self.PatternClass(f'< {bound}')
+                to_continue = yield atom, subatoms
+                subatoms = {atom}
+                if controlled and to_continue is False: break
 
     #########################
     # Creation of a Pattern #

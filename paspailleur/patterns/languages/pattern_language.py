@@ -1,5 +1,5 @@
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterator, Generator
 from typing import TypeVar, Literal, Callable
 
 from frozendict import frozendict
@@ -332,6 +332,9 @@ class PatternLanguage(TransformerMixin, BaseEstimator):
             This method should be implemented in subclasses.
         """
         return self.atomise(pattern, atoms_configuration='max')
+
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[Pattern, bool, None]:
+        raise NotImplementedError
 
     def hash_pattern(self, pattern: Pattern) -> int:
         """Compute the hash value of the `pattern`"""

@@ -101,7 +101,7 @@ class PatternStructure(BaseEstimator):
         # list of indices of greater atomic patterns per every atomic pattern
         self._atomic_patterns_order: Optional[list[fbarray]] = None
 
-        self.Language = Language
+        self.Language = Language if isinstance(Language, PatternLanguage) else Language() if issubclass(Language, PatternLanguage) else None
 
     #################################
     # Basic operations on a context #
@@ -179,7 +179,7 @@ class PatternStructure(BaseEstimator):
 
         if self._atomic_patterns is not None:
             atoms_min = self.Language.atomise(pattern, 'min')
-            if all(atoms_min) in self._atomic_patterns:
+            if all(atom in self._atomic_patterns for atom in atoms_min):
                 extent = self._intersect_extents((self._atomic_patterns[atom] for atom in atoms_min))
                 return form_output(extent)
 
@@ -284,6 +284,8 @@ class PatternStructure(BaseEstimator):
                     f'Convert all objects descriptions to a single pattern type and run fit() function once again.')
             self.Language = next(iter(languages))
 
+        self.Language.fit(object_descriptions)
+
         objects_patterns = [self.Language(pattern) for pattern in objects_patterns]
 
         object_irreducibles = bfuncs.group_objects_by_patterns(objects_patterns)
@@ -326,34 +328,66 @@ class PatternStructure(BaseEstimator):
         """
         min_support = to_absolute_number(min_support, len(self._object_names))
 
-        atomic_patterns: dict[Pattern, bitarray] = dict()
-        object_irreducibles_iterator = tqdm(self._object_irreducibles.items(), total=len(self._object_irreducibles),
-                                            desc='Compute atomic extents', disable=not use_tqdm)
-        for oi_pattern, oi_extent in object_irreducibles_iterator:
-            for atomic_pattern in self.Language.atomise(oi_pattern, 'max'):
-                if atomic_pattern not in atomic_patterns:
-                    atomic_patterns[atomic_pattern] = bazeros(len(self))
-                atomic_patterns[atomic_pattern] |= oi_extent
+        atomic_patterns: dict[Pattern, int] = {}
+        atom_extents: dict[Pattern, fbarray] = OrderedDict()
+        atoms_order: list[set[int]] = []
+        atom_generator = self.Language.atomic_patterns_generator(controlled=True)
+        dig_down : bool = None
+        pbar = tqdm(disable=not use_tqdm, desc='Mine atomic patterns')
+        try:
+            while True:
+                atom, subatoms = atom_generator.send(dig_down)
+                protoextent = ~bazeros(len(self.objects))
+                for subatom in subatoms: protoextent &= atom_extents[subatom]
 
-        atoms_extents: list[tuple[Pattern, fbarray]] = [
-            (atom, fbarray(extent)) for atom, extent in atomic_patterns.items()
-            if extent.count() >= min_support
-        ]
+                extent = protoextent.copy()
+                for oi_pattern, oi_extent in self._object_irreducibles.items():
+                    if (oi_extent & extent).any():
+                        if not (atom <= oi_pattern):
+                            extent &= ~oi_extent
 
-        atoms_order = bfuncs.order_patterns_via_extents(atoms_extents, use_tqdm=use_tqdm)
+                if extent.count() >= min_support:
+                    atomic_patterns[atom] = len(atomic_patterns)
+                    atom_extents[atom] = fbarray(extent)
+                    subatoms_trans = set()
+                    for subatom in subatoms:
+                        subatom_i = atomic_patterns[subatom]
+                        subatoms_trans |= {subatom_i} | atoms_order[subatom_i]
+                    atoms_order.append(subatoms_trans)
 
-        def topological_key(atom_idx, atoms_order_ = atoms_order):
-            extent: fbarray = atoms_extents[atom_idx][1]
-            superatoms = atoms_order_[atom_idx]
+                dig_down = extent.any() and extent.count() >= min_support
+                pbar.update(1)
+        except StopIteration:
+            pbar.close()
 
-            return -extent.count(), tuple(extent.search(True)), -superatoms.count(), tuple(superatoms.search(True))
-        topologic_indices = sorted(range(len(atoms_extents)), key=topological_key)
-        atoms_order = bfuncs.rearrange_indices(atoms_order, atoms_extents, [atoms_extents[i] for i in topologic_indices])
-        atoms_extents = [atoms_extents[i] for i in topologic_indices]
+        #atoms_extents: list[tuple[Pattern, fbarray]] = [
+        #    (atom, fbarray(extent)) for atom, extent in atomic_patterns.items()
+        #    if extent.count() >= min_support
+        #]
 
-        atomic_patterns = OrderedDict(atoms_extents)
-        self._atomic_patterns = atomic_patterns
-        self._atomic_patterns_order = [fbarray(ba) for ba in atoms_order]
+        #atoms_order = bfuncs.order_patterns_via_extents(atoms_extents, use_tqdm=use_tqdm)
+
+        #def topological_key(atom_idx, atoms_order_ = atoms_order):
+        #    extent: fbarray = atoms_extents[atom_idx][1]
+        #    superatoms = atoms_order_[atom_idx]
+
+        #    return -extent.count(), tuple(extent.search(True)), -superatoms.count(), tuple(superatoms.search(True))
+        #topologic_indices = sorted(range(len(atoms_extents)), key=topological_key)
+        #atoms_order = bfuncs.rearrange_indices(atoms_order, atoms_extents, [atoms_extents[i] for i in topologic_indices])
+        #atoms_extents = [atoms_extents[i] for i in topologic_indices]
+
+        atoms_order_ba = []
+        for iset in atoms_order:
+            ba = bazeros(len(atomic_patterns))
+            for i in iset: ba[i] = True
+            atoms_order_ba.append(ba)
+        atoms_super_order_ba = [bitarray(len(atomic_patterns)) for _ in atomic_patterns]
+        for i, subatom_idxs in enumerate(atoms_order):
+            for subatom_i in subatom_idxs:
+                atoms_super_order_ba[subatom_i][i] = True
+
+        self._atomic_patterns = atom_extents
+        self._atomic_patterns_order = [fbarray(ba) for ba in atoms_super_order_ba]
 
     #######################################
     # Properties that are easy to compute #

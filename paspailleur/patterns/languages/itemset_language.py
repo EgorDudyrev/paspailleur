@@ -7,7 +7,7 @@ from paspailleur.patterns.pattern import Pattern
 from paspailleur.patterns.languages.pattern_language import PatternLanguage
 from paspailleur.patterns.pattern_errors import ImpossiblePatternError
 from paspailleur.patterns.languages.decorators import pattern_method, pattern_property, require_bounds
-from collections.abc import Iterable, Hashable
+from collections.abc import Iterable, Hashable, Generator
 
 from paspailleur.patterns.languages.string_parsers import parse_string_of_constants
 from . import plotters
@@ -67,6 +67,10 @@ class ItemSetLanguage(PatternLanguage):
         self.item_universe = reduce(frozenset.union, [self(x).value for x in X.values()], frozenset())
         return self
 
+    @require_bounds
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[tuple[Pattern, set[Pattern]], bool, None]:
+        for item in self.item_universe:
+            yield self.PatternClass({item}), set()
 
     #########################
     # Creation of a Pattern #

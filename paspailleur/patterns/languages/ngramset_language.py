@@ -1,5 +1,6 @@
 import re
-from collections.abc import Collection
+from collections import deque
+from collections.abc import Collection, Generator
 from functools import reduce
 from typing import Iterable, TypeVar, Literal, Union
 
@@ -26,12 +27,14 @@ class NgramSetLanguage(PatternLanguage):
     ######################################
     # Properties of the Pattern Language #
     ######################################
-    def __init__(self, *, words_universe: Iterable[str] = None, maximal_ngrams: TProtoValue = None, stopwords: Iterable[str] = tuple(), separator: str = ' ', name: str = 'NgramSetLanguage'):
+    def __init__(self, *, words_universe: Iterable[str] = None,
+                 # maximal_ngrams: TProtoValue = None,
+                 stopwords: Iterable[str] = tuple(), separator: str = ' ', name: str = 'NgramSetLanguage'):
         super().__init__(name=name)
         self.separator = separator
         self.stopwords = stopwords
         self.words_universe = words_universe
-        self.maximal_ngrams = maximal_ngrams
+        self.maximal_ngrams = None # maximal_ngrams
 
 
     @property
@@ -95,8 +98,9 @@ class NgramSetLanguage(PatternLanguage):
         self.maximal_ngrams = None
 
         ngram_patterns = {self(x) for x in X.values()}
-        self.maximal_ngrams = self.join(*ngram_patterns).value
-        self.words_universe = reduce(frozenset.union, self.maximal_ngrams, frozenset())
+        #self.maximal_ngrams = self.join(*ngram_patterns).value
+        #self.words_universe = reduce(frozenset.union, self.maximal_ngrams, frozenset())
+        self.words_universe = {word for ngrams in ngram_patterns for ngram in ngrams.value for word in ngram}
         return self
 
     def _maximal_atoms(self, atoms: Iterable[tuple[str, ...]]) -> set[tuple[str, ...]]:
@@ -114,6 +118,32 @@ class NgramSetLanguage(PatternLanguage):
         if not set(a) <= set(b): return False
         contains_subngram = any(b[i:i + len(a)] == a for i in range(len(b) - len(a) + 1))
         return contains_subngram
+
+    @require_bounds
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[tuple[Pattern, set[Pattern]], bool, None]:
+        words = list(self.words_universe)
+        queue = deque([(w,) for w in words])
+        following_words = {word: {other for other in words} for word in words}
+        forbidden = []
+        while queue:
+            sequence = queue.popleft()
+            #if not any(self._leq_atom(sequence, maxgram) for maxgram in self._maximal_ngrams):
+            #    continue
+
+            if any(self._leq_atom(bad, sequence) for bad in forbidden): continue
+
+            atom = self.PatternClass({sequence})
+            if atom.value:  # non a tautology, i.e. is not composed of stopwords
+                subatoms = {self.PatternClass({sequence[:-1]}), self.PatternClass({sequence[1:]})} - {self.PatternClass(set())}
+                to_continue = yield atom, subatoms
+                if controlled and to_continue is False:
+                    forbidden.append(sequence)
+
+                if len(sequence) == 2 and controlled and not to_continue:
+                    following_words[sequence[0]].remove(sequence[1])
+
+            #queue.extend([sequence + (w,) for w in words])
+            queue.extend([sequence + (w,) for w in following_words[sequence[-1]]])
 
     #########################
     # Creation of a Pattern #

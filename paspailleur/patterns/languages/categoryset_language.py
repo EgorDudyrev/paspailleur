@@ -1,4 +1,4 @@
-from collections.abc import Hashable, Iterable
+from collections.abc import Hashable, Iterable, Generator
 from functools import reduce
 from typing import Optional, Literal
 
@@ -62,6 +62,11 @@ class CategorySetLanguage(PatternLanguage):
         self.category_universe = None  # this influences self(x) function called later on
         self.category_universe = reduce(frozenset.union, [self(x).value for x in X.values()], frozenset())
         return self
+
+    @require_bounds
+    def atomic_patterns_generator(self, controlled: bool = False) -> Generator[tuple[Pattern, set[Pattern]], bool, None]:
+        for item in self.category_universe:
+            yield self.PatternClass(self.category_universe - {item}), set()
 
     #########################
     # Creation of a Pattern #
