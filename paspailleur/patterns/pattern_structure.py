@@ -9,6 +9,7 @@ from typing import Union, Collection, Optional, Iterator, Generator, Literal, It
 import pandas as pd
 from bitarray import bitarray, frozenbitarray as fbarray
 from bitarray.util import zeros as bazeros, subset as basubset, ones as baones
+
 from caspailleur import inverse_order
 
 from caspailleur.io import to_absolute_number
@@ -283,7 +284,6 @@ class PatternStructure(BaseEstimator):
                     f'Convert all objects descriptions to a single pattern type and run fit() function once again.')
             self.Language = next(iter(languages))
 
-        self.Language.fit(object_descriptions)
         objects_patterns = [self.Language(pattern) for pattern in objects_patterns]
 
         object_irreducibles = bfuncs.group_objects_by_patterns(objects_patterns)

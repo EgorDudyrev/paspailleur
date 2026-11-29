@@ -73,16 +73,36 @@ class CartesianLanguage(PatternLanguage):
             diff_dimensions = set(value).symmetric_difference(set(self.dimensions_order))
             if diff_dimensions:
                 raise ValueError(f"PatternLanguage already contains `dimensions_order`, so dimension names in `dimension_languages` should reflect the names in `dimensions_order`. "
-                                 f"Instead received differing dimension names: {diff_dimensions}")
+                                 f"Instead received dimension names: {set(value)}. "
+                                 f"The symmetric difference with the original names are: {diff_dimensions} ")
 
         self._dimension_languages = frozendict(value)
         if self.dimensions_order is None:
             self._dimensions_order = tuple(value.keys())
 
-    @require_bounds
+    @property
+    def bounded(self) -> bool:
+        if not super().bounded:
+            return False
+        return all(dimlang.bounded for dimlang in self.dimension_languages.values())
+
     def __getitem__(self, item: str) -> PatternLanguage:
+        if self.dimension_languages is None:
+            raise AttributeError(
+                f"The dimension languages of {self.__class__.__name__}(...) are not defined "
+                f"so we cannot identify dimension {item}. "
+                f"Please define the `{self.__class__.__name__}.dimensions_languages` property "
+                f"(or equivalently, `{self.__class__.__name__}.dimension_languages` property.")
+
         if isinstance(item, int):
+            if self.dimensions_order is None:
+                raise AttributeError(
+                    f"The order of dimensions of {self.__class__.__name__}(...) is not defined. "
+                    f"So we cannot identify the {item}-th dimension name. "
+                    f"Please define the `{self.__class__.__name__}.dimensions_order` property "
+                    f"(or equivalently, `{self.__class__.__name__}.dimension_languages` property.")
             item = self.dimensions_order[item]
+
         return self.dimension_languages[item]
 
 
@@ -109,11 +129,16 @@ class CartesianLanguage(PatternLanguage):
         for p in patterns:
             for dimname, dimpattern in p.value.items():
                  languages_per_dimension[dimname].add(dimpattern.Language)
+
+        dimlangs = dict()
         for dimname, langs in languages_per_dimension.items():
             if len(langs) > 1:
                 raise ValueError(f"Values among dimension `{dimname}` belong to multiple pattern languages: {langs}. "
                                  f"Transform the input data `X` so that one dimension would contains just one type of patterns.")
-        dimlangs = {dimname: next(iter(langs)) for dimname, langs in languages_per_dimension.items()}
+            if len(langs) == 0:
+                raise ValueError(f"Unable to identify pattern language for dimension `{dimname}`."
+                                 f"Transform the input data `X` so that one dimension would contains just one type of patterns.")
+            dimlangs[dimname] = next(iter(langs))
 
         patterns_per_dimension = {dimname: [] for dimname in dimnames}
         for p in patterns:
@@ -130,7 +155,7 @@ class CartesianLanguage(PatternLanguage):
     #########################
     def preprocess_value(self, value: TProtoValue) -> TValue:
         """Transform a proto-value into a valid Cartesian pattern value"""
-        if self.bounded:
+        if self.dimension_languages is not None:
             value_new = dict()
             for k, v in value.items():
                 if isinstance(v, self[k].PatternClass):
@@ -157,8 +182,8 @@ class CartesianLanguage(PatternLanguage):
             except NotBoundedError:
                 continue
 
-            if min_pattern is not None and value[k] == min_pattern:
-                del value[k]
+            #if min_pattern is not None and value[k] == min_pattern:
+            #    del value[k]
         dimensions_order = self.dimensions_order if self.dimensions_order is not None else sorted(value)
         dimensions_order = {dimname: idx for idx, dimname in enumerate(dimensions_order)}
         keys_order = sorted(value, key=lambda dimname: dimensions_order[dimname])

@@ -320,7 +320,7 @@ class IntervalLanguage(PatternLanguage):
         return str(self._format_value(value, ''))
 
     def _repr_value(self, value: TValue) -> str:
-        return repr(value)
+        return self._stringify_value(value)
 
     def _format_value(self, value: TValue, spec: str) -> str:
         if value == self._controversy_placeholder:

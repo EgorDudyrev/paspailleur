@@ -20,7 +20,7 @@ def pattern_property(func: Callable) -> Callable:
 
 class NotBoundedError(ValueError):
     def __init__(self, language: 'PatternLanguage', method_name: "str") -> None:
-        msg = (f"Method `{method_name}` requires {language} to be bounded. "
+        msg = (f"Method `{method_name}` requires {language.__class__.__name__}(...) to be bounded. "
                f"You can either bound the language to some data using `fit` function "
                f"or define all language parameters (shown in `get_parameters()`) by hand.")
         super().__init__(msg)
